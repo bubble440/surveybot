@@ -1,7 +1,7 @@
 # BUG DETECTION LAYER --- SUIVI DU CHANTIER
 
 **Projet :** SurveyBot\
-**Statut :** CONCEPTION --- chantier non implémenté (feuille de route révisée deux fois le 2026-10-11, voir §25 ; BDL-0 terminée)\
+**Statut :** EN COURS D'IMPLÉMENTATION --- BDL-0, 1, 3, 4 et 5 v1 clos ; BDL-2b livré et validé en run local ; BDL-5 v2 : collecte, oracle minimal (câblé dans la collecte) et outil de mesure livrés, annotation du corpus CTA à faire ; BDL-6 à 9 non commencés (état au 2026-12-12, voir §25 ; aucun verdict d'oracle n'alimente failure_cases / AutoFix)\
 **Périmètre :** détection indépendante et évaluation des anomalies
 d'exécution avant déclenchement de l'AutoFix\
 **Relation avec l'AutoFix :** amont direct du pipeline de failure cases
@@ -1114,8 +1114,10 @@ restent des travaux ultérieurs ; ils ne sont pas des prérequis à BDL-1.
 
 ## BDL-2 --- Corpus d'évaluation et mode collecte
 
-**Statut : 2a FAIT (2026-10-11) ; 2b IMPLÉMENTÉ (2026-10-28), famille ACTION
-uniquement ; validation par un run local À FAIRE**
+**Statut : 2a FAIT (2026-10-11) ; 2b IMPLÉMENTÉ (2026-10-28) et VALIDÉ en run
+local (collecte réelle de plans `PASS`, voir §25 : entrées du 2026-11-04 et
+du 2026-11-05) pour la famille ACTION ; la collecte EXTRACTION (BDL-4) et CTA
+(BDL-5 v2) est livrée dans leurs sections respectives**
 
 Le corpus passe AVANT les oracles. État réel constaté par l'indexation
 (2a) : 38 cas répartis sur cinq emplacements non unifiés. Le dossier
@@ -1154,14 +1156,22 @@ Deux volets :
     `SURVEY_OBSERVABILITY` qu'il suppose actif). Pour un plan jugé `PASS`,
     `meta.json`, `pass_report.json` et `action_trace.json` (faits runtime
     avant/après et mutations) sont écrits dans une racine distincte de
-    `snapshots/` (`SURVEY_BDL_COLLECT_DIR`, défaut `./bdl_collect`), jamais
+    `snapshots/` (`SURVEY_BDL_COLLECT_DIR`, défaut `./bdl_collect_action` ; le
+    nom `./bdl_collect` employé dans les premières entrées est l'ancien nom,
+    voir `failure_recorder._bdl_collect_root`), jamais
     de DOM complet ni de screenshot. Plafond de 200 cas par racine
     (`SURVEY_BDL_COLLECT_MAX`). Un `PASS` sans faits « après »
     exploitables n'est pas écrit. Le chemin d'échec existant est inchangé.
     Limites : les CTA ne passent pas par ce hook (BDL-5) ; l'extraction
     n'est pas couverte ; le surcoût de capture sur un run réel n'est pas
-    mesuré ; aucune annotation des `PASS` collectés n'est prévue à ce stade
-    (voir §25, entrée du 2026-10-28).
+    mesuré (RHS-140) ; aucune annotation des `PASS` collectés n'est prévue à
+    ce stade (voir §25, entrée du 2026-10-28).
+
+    *Mise à jour (2026-12-12)* : les limites « les CTA ne passent pas par ce
+    hook » et « l'extraction n'est pas couverte » sont levées par d'autres
+    racines, distinctes : `bdl_collect_extraction` (BDL-4) et `bdl_collect_cta`
+    (BDL-5 v2). Racine action : `./bdl_collect_action` (`/tmp/bdl_collect_action`
+    hors local).
 
 Le corpus doit aussi couvrir les sources touchées par des règles
 historiques (préparation de BDL-9).
@@ -1244,7 +1254,9 @@ fiabilité de l'oracle ; il ne décide pas de sa promotion en détecteur
 Seuils d'acceptation (taux de fausses alarmes toléré, taux
 d'`INCONCLUSIVE` admissible) : jamais fixés (BDL-3 a été clos sans seuil
 numérique, voir §25). Procédure : lancer le bot avec l'observabilité active (collecte
-BDL-2b par défaut), puis `python tools\check_bdl3_trace.py bdl_collect` ;
+BDL-2b par défaut), puis `python tools\check_bdl3_trace.py bdl_collect_action` (le défaut du script est
+encore `bdl_collect`, `tools/check_bdl3_trace.py:60` : passer la racine
+explicitement) ;
 la sortie donne les verdicts par trace et les totaux par itype.
 
 *Cas connu : pages « slide » (2026-11-04)* : sur une page qui avance seule
@@ -1549,15 +1561,17 @@ détectées par les tests de l'étape 3.
     couverts ;
 -   consommateur de `drain()` / `drain_coverage()` et persistance éventuelle :
     non décidés ;
--   oracle CTA et failure case : non commencés ; l'absence de verdict CTA
-    interdit pour l'instant toute mesure de précision ou de rappel sur cette
-    famille (voir BDL-5 v2, puis BDL-6).
+-   oracle CTA et failure case : *(situation à la clôture de v1, 2026-11-17)*
+    non commencés ; l'oracle CTA minimal est livré depuis (BDL-5 v2, étape 2)
+    et son verdict est écrit dans le JSONL de collecte ; aucun failure case
+    CTA n'existe. L'absence de corpus CTA annoté interdit encore toute mesure
+    de précision ou de rappel (voir BDL-5 v2 étape 3, puis BDL-6).
 
 ------------------------------------------------------------------------
 
 ## BDL-5 v2 --- Oracle CTA
 
-**Statut : EN COURS (2026-11-22) — étape 1 (collecte, livrée le 2026-11-18) et étape 2 (oracle minimal, `Survey/cta_oracle.py`, livrée le 2026-11-22) faites ; prochaine étape inchangée : quelques jours de collecte réelle avant le cadrage de l'étape 3 (annotation et mesure, BDL-6) — voir journal du 2026-11-22.**
+**Statut : EN COURS (2026-12-12) — étape 1 (collecte, 2026-11-18), étape 2 (oracle minimal, `Survey/cta_oracle.py`, 2026-11-22) et étape 3 (outil de mesure `tools/bdl5_measure.py`, 2026-12-12) LIVRÉES ; l'oracle est câblé dans la collecte (champ `oracle` du JSONL). Reste à faire : annoter le corpus réel (`bdl5_cta_annotations.csv` ne contient que l'en-tête), lancer `report`, puis décider du gel des règles — voir journal du 2026-12-12.**
 
 BDL-5 v1 a livré l'observabilité (trace passive et couverture déclarée) ; le
 périmètre v1 excluait explicitement l'oracle. La v2 construit cet oracle pour
@@ -1628,6 +1642,12 @@ Découpage retenu, sur le modèle de BDL-4 (collecte, oracle, mesure) :
     dédiés. Corpus mutualisé avec BDL-6.
 2.  **Oracle d'observation minimal.** LIVRÉ (2026-11-22), par anticipation sur
     le plan initial (« après collecte réelle ») — voir journal du 2026-11-22.
+    Câblé le 2026-12-12 dans `failure_recorder.record_collected_cta` : pour
+    chaque ligne `kind="click"`, le verdict est écrit sous la clé `oracle`
+    (additif, erreurs absorbées, aucun effet sur le clic ni sur AutoFix). Le
+    signal `qcRadioSig` (carrousel Qualtrics RADIO Matrix/Likert, commit
+    4240a59) est désormais dans `cta_trace.SIGNALS` et classé signal faible
+    par l'oracle.
     Fonction pure `evaluate_cta_click` sur un enregistrement (§20 quater),
     module `Survey/cta_oracle.py`, même forme de verdict que
     `extraction_oracle` (`PASS`, `SUSPECTED`, `INCONCLUSIVE`, `reason`). Il
@@ -1636,8 +1656,12 @@ Découpage retenu, sur le modèle de BDL-4 (collecte, oracle, mesure) :
     lit `marker_status` et `signals_changed`. Tests (`tests/test_bdl5_cta_oracle.py`)
     sur des fixtures synthétiques au format exact persisté, aucun corpus réel
     n'étant encore disponible.
-3.  **Annotation et mesure.** Corpus réel annoté, `tools/bdl5_measure.py` sur le
-    modèle de `tools/bdl4_measure.py`, mutualisable avec BDL-6. Couverture
+3.  **Annotation et mesure.** OUTIL LIVRÉ (2026-12-12) : `tools/bdl5_measure.py`
+    (lecture seule ; commandes `report` et `worklist` ; clé d'enregistrement =
+    empreinte sha256 du JSON canonique ; vocabulaire `truth` : `clic_reussi`,
+    `clic_rate`, `hors_perimetre`, `indetermine`), tests
+    `tests/test_bdl5_measure.py`. NON FAIT : l'annotation du corpus réel
+    (`bdl5_cta_annotations.csv` vide) et donc toute mesure chiffrée. Couverture
     visée : CTA texte, icône, structurels, iframes, navigation classique,
     transitions internes, sliders.
 
@@ -1647,7 +1671,7 @@ proposition du 2026-11-17 et prolongent la règle cible de §20 quater) :
 | Événement de clic (mode normal) | Verdict proposé |
 |---|---|
 | au moins un signal fort (`url`, `doc`, `qNodes`) | `PASS` |
-| signaux faibles seuls (`txt`, `notifSig`, `progGridSig`) | `INCONCLUSIVE` |
+| signaux faibles seuls (`txt`, `notifSig`, `progGridSig`, `qcRadioSig`) | `INCONCLUSIVE` |
 | `marker_status=ok`, aucun signal | `SUSPECTED` |
 | `marker_status` différent de `ok`, aucun signal | `INCONCLUSIVE` |
 | exception levée par la fonction de clic | `INCONCLUSIVE` |
@@ -2050,12 +2074,12 @@ ajoutée.
 À la création de ce document :
 
 ``` text
-Bug Detection Layer       CONCEPTION (BDL-0 terminée)
+Bug Detection Layer       EN COURS (BDL-0, 1, 3, 4, 5 v1 clos ; BDL-5 v2 en cours ; BDL-6 à 9 non commencés)
 Extraction oracle         TERMINÉ (BDL-4 clos le 2026-11-16 : oracle d'observation livré, mesuré sur 26 pages ; 0 déclenchement, angle mort documenté)
 Action oracle             TERMINÉ (BDL-3 clos le 2026-11-05 : oracle d'observation livré, 1re collecte faite)
-CTA oracle                NON COMMENCÉ (BDL-5 v2, prochaine étape ; observabilité v1 livrée le 2026-11-17 : trace passive en mémoire + couverture déclarée ; aucun oracle ni failure case)
+CTA oracle                LIVRÉ MINIMAL, NON MESURÉ (BDL-5 v2 : collecte, oracle `Survey/cta_oracle.py` câblé dans le JSONL, outil `tools/bdl5_measure.py` ; corpus à annoter ; aucun failure case)
 CTA slider handling       À intégrer explicitement
-Corpus de référence       14 cas indexables, suite de non-régression (BDL-2)
+Corpus de référence       14 cas indexables, suite de non-régression (BDL-2a) ; corpus de collecte PASS : action (`bdl_collect_action`), extraction, CTA
 Mesure FN/FP              À mettre en place (1re collecte BDL-3 : 0 FALSE_POSITIVE / FALSE_NEGATIVE sur 137 actions)
 Échantillonnage PASS      À concevoir
 IA d'interprétation       NON NÉCESSAIRE À CE STADE
@@ -2414,3 +2438,28 @@ BDL-2 (corpus)      → BDL-2 (index + mode collecte)
    non modifiée par ce patch. Prochaine étape inchangée : quelques jours de
    collecte réelle, puis cadrage et outillage de l'étape 3 (annotation et
    mesure, partagé avec BDL-6).
+
+## 2026-12-12 --- Mise à jour de la documentation (écarts doc/code)
+
+Audit en lecture seule de la branche `BDL` (dernier code : 1f95da4), puis
+correction de ce suivi uniquement ; aucun code modifié.
+
+1. En-tête et §23 : « non implémenté » / « CONCEPTION » / « CTA oracle non
+   commencé » remplacés par l'état réel (voir ci-dessus).
+2. BDL-2b : « validation par un run local à faire » retiré. Le run local est
+   fait (collecte réelle : 51 dossiers action au 2026-11-04, extraction
+   2026-11-15, CTA 2026-11-17). Reste non mesuré : le surcoût d'un run
+   (RHS-140).
+3. Racine de collecte action : `./bdl_collect_action` dans le code
+   (`failure_recorder._bdl_collect_root`) ; le doc disait `./bdl_collect`.
+   `tools/check_bdl3_trace.py` garde `bdl_collect` comme défaut : écart de
+   code, non corrigé ici (docs uniquement).
+4. BDL-5 v2 : l'oracle CTA est câblé dans la collecte (commit 1f95da4, champ
+   `oracle`) ; `qcRadioSig` est aligné entre `cta_handler`, `cta_trace.SIGNALS`
+   et l'oracle (signal faible). Cela clôt la dérive relevée par l'audit du
+   2026-12-10.
+5. BDL-5 v2 étape 3 : `tools/bdl5_measure.py` et `tests/test_bdl5_measure.py`
+   existent (commit 57092f3). Le fichier d'annotations `bdl5_cta_annotations.csv`
+   n'a que son en-tête : aucune mesure n'a encore été produite.
+6. Inchangé et vrai : aucun verdict d'oracle n'alimente failure_cases ni
+   AutoFix ; BDL-6 à 9 non commencés. Tests `-k bdl` : 194 verts.
