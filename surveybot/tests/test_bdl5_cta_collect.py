@@ -280,5 +280,42 @@ class ThreadDefaultsTests(unittest.TestCase):
         self.assertTrue(root.endswith("bdl_collect_cta"))
 
 
+class OracleWiringTests(_Base):
+    """Le verdict de l'oracle CTA est écrit dans la ligne persistée (observation seule)."""
+
+    def test_click_row_carries_oracle_verdict(self):
+        self.assertTrue(fr.record_collected_cta(_click_event()))
+        row = self.lines()[0]
+        self.assertEqual(row["oracle"]["verdict"], "PASS")
+        self.assertEqual(row["oracle"]["reason"], "strong_signal_changed")
+
+    def test_entry_row_has_no_oracle(self):
+        self.assertTrue(fr.record_collected_cta(_entry_event()))
+        self.assertNotIn("oracle", self.lines()[0])
+
+    def test_oracle_failure_does_not_block_persistence(self):
+        with mock.patch("Survey.cta_oracle.evaluate_cta_click", side_effect=RuntimeError("boom")):
+            self.assertTrue(fr.record_collected_cta(_click_event()))
+        self.assertNotIn("oracle", self.lines()[0])
+
+    def test_qc_radio_sig_alone_is_weak_not_suspected(self):
+        ev = _click_event(
+            signals_changed=["qcRadioSig"],
+            page_after={"url": "https://s.example/p1?a=1", "doc": "100.5"},
+            marker_before={**_marker(), "qcRadioSig": "q1::A"},
+            marker_after={**_marker(), "qcRadioSig": "q1::B"},
+        )
+        self.assertTrue(fr.record_collected_cta(ev))
+        row = self.lines()[0]
+        self.assertEqual(row["marker_after"]["qcRadioSig"], "q1::B")
+        self.assertEqual(row["oracle"]["verdict"], "INCONCLUSIVE")
+        self.assertEqual(row["oracle"]["reason"], "weak_signals_only")
+
+    def test_signals_changed_detects_qc_radio_sig(self):
+        before = {**_marker(url="https://s.example/p1"), "qcRadioSig": "a"}
+        after = {**_marker(url="https://s.example/p1"), "qcRadioSig": "b"}
+        self.assertEqual(cta_trace.signals_changed(before, after), ["qcRadioSig"])
+
+
 if __name__ == "__main__":
     unittest.main()

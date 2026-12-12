@@ -54,7 +54,8 @@ correspond gagne) :
    autres signaux de la liste ne sont jamais recalculés : seul ``url`` l'est,
    parce que la liste fermée ne distingue pas un vrai changement de
    document d'un query/fragment déjà jeté à la collecte.
-5. Seuls des signaux faibles (``txt``, ``notifSig``, ``progGridSig``) ->
+5. Seuls des signaux faibles (``txt``, ``notifSig``, ``progGridSig``,
+   ``qcRadioSig``) ->
    INCONCLUSIVE ``weak_signals_only``. Pourquoi : ces signaux changent aussi
    sur un clic raté qui affiche un message d'erreur ; les compter comme
    PASS produirait des faux négatifs par construction.
@@ -98,7 +99,7 @@ INCONCLUSIVE = "INCONCLUSIVE"
 # (non recalculés, voir règle 4) ; "url" est traité à part : il n'est fort
 # que si les URL persistées diffèrent réellement (cta_trace.SIGNALS).
 _STRONG_DIRECT_SIGNALS = ("doc", "qNodes")
-_WEAK_SIGNALS = ("txt", "notifSig", "progGridSig")
+_WEAK_SIGNALS = ("txt", "notifSig", "progGridSig", "qcRadioSig")
 
 REASON_UNOBSERVED_PATH = "unobserved_path"
 REASON_NOT_A_CLICK_RECORD = "not_a_click_record"

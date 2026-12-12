@@ -531,6 +531,7 @@ def _light_cta_marker(marker: Any) -> Optional[dict]:
         "qNodes": _light_scalar(marker.get("qNodes")),
         "notifSig": _light_scalar(marker.get("notifSig"), _BDL_CTA_STR_LIMIT),
         "progGridSig": _light_scalar(marker.get("progGridSig"), _BDL_CTA_STR_LIMIT),
+        "qcRadioSig": _light_scalar(marker.get("qcRadioSig"), _BDL_CTA_STR_LIMIT),
     }
 
 
@@ -576,6 +577,19 @@ def _light_cta_event(event: Any) -> Optional[dict]:
                 if isinstance(page, dict)
                 else None
             )
+    # BDL-5 v2 : verdict d'observation de l'oracle CTA, calculé sur
+    # l'enregistrement déjà allégé (le format exact que l'oracle rejoue hors
+    # ligne). Purement additif : n'influence ni le clic, ni failure_cases, ni
+    # AutoFix ; toute erreur est absorbée.
+    if kind == "click":
+        try:
+            from Survey.cta_oracle import evaluate_cta_click
+
+            verdict = evaluate_cta_click(out)
+            if verdict is not None:
+                out["oracle"] = verdict
+        except Exception as exc:
+            log_debug("[BDL_COLLECT]", f"cta_oracle indisponible: {type(exc).__name__}: {exc}")
     out["ts"] = time.strftime("%Y-%m-%dT%H:%M:%S")
     out["pid"] = os.getpid()
     return out

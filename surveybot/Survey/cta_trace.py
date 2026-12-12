@@ -75,7 +75,8 @@ MAX_EVENTS = 200
 #   qNodes     : indicateur de page (nombre de nœuds de question)
 #   notifSig   : notification d'erreur/succès/warning
 #   progGridSig: sous-catégorie GridProgressive (gabarit Ipsos/mrIWeb)
-SIGNALS = ("url", "doc", "txt", "qNodes", "notifSig", "progGridSig")
+#   qcRadioSig : carrousel Qualtrics RADIO Matrix/Likert (carte sélectionnée)
+SIGNALS = ("url", "doc", "txt", "qNodes", "notifSig", "progGridSig", "qcRadioSig")
 
 # Fonctions publiques de cta_handler classées par la couverture déclarée.
 # Exclu volontairement : _dismiss_blocking_overlays (fermeture d'overlays, pas un
@@ -216,7 +217,7 @@ def signals_changed(before, after, page_before=None, page_after=None):
     changed = []
     try:
         if marker_status(before, after) == "ok":
-            for key in ("url", "txt", "qNodes", "notifSig", "progGridSig"):
+            for key in ("url", "txt", "qNodes", "notifSig", "progGridSig", "qcRadioSig"):
                 if key == "url":
                     if _sanitize_url_for_signal(before.get(key)) != _sanitize_url_for_signal(after.get(key)):
                         changed.append(key)
@@ -241,7 +242,7 @@ def compact_marker(marker):
     if not isinstance(marker, dict):
         return None
     out = {}
-    for key in ("url", "txt", "qNodes", "notifSig", "progGridSig"):
+    for key in ("url", "txt", "qNodes", "notifSig", "progGridSig", "qcRadioSig"):
         value = marker.get(key)
         if isinstance(value, str) and len(value) > _MARKER_STR_CAP:
             value = value[:_MARKER_STR_CAP]
