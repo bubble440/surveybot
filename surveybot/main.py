@@ -707,7 +707,10 @@ def _attach_select_tab_pw(context, *, exclude_url_pred=None):
     if mode in ("pick", "prompt", "menu") and is_attach_mode():
         print("[ATTACH_PW] Tabs disponibles:")
         for i, p in enumerate(candidates):
-            print(f"  {i:02d} | {p.url}")
+            # Affichage seul : URL tronquée à 150 car. (l'URL réelle de la page reste intacte)
+            _u = p.url or ""
+            _u = _u if len(_u) <= 150 else _u[:150] + "..."
+            print(f"  {i:02d} | {_u}")
         choice = (input("[ATTACH_PW] Index: ") or "").strip()
         if choice.isdigit():
             idx = int(choice)
