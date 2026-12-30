@@ -336,3 +336,37 @@ class PurityPropertyTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AnnotateCommandTests(unittest.TestCase):
+    def test_annotate_merges_filled_truth_and_rejects_invalid(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td) / "corpus"
+            root.mkdir()
+            recs = [_click(signals=("txt", "qNodes"), host="a.example"),
+                    _click(signals=("doc",), host="b.example")]
+            (root / "cta_events_1.jsonl").write_text(
+                "\n".join(json.dumps(r) for r in recs) + "\n", encoding="utf-8")
+            ann = Path(td) / "ann.csv"
+            wl = Path(td) / "wl.csv"
+            bdl5_measure.cmd_worklist(root, ann, wl)
+            rows = read_annotations_file(wl)
+            self.assertEqual(len(rows), 2)
+            rows[0]["truth"] = "clic_reussi"
+            rows[1]["truth"] = "n_importe_quoi"
+            with wl.open("w", encoding="utf-8-sig", newline="") as fh:
+                w = csv.DictWriter(fh, fieldnames=list(rows[0]), delimiter=";")
+                w.writeheader()
+                w.writerows(rows)
+            self.assertEqual(bdl5_measure.cmd_annotate(root, ann, wl), 0)
+            saved = read_annotations_file(ann)
+            self.assertEqual([r["key"] for r in saved], [rows[0]["key"]])
+            self.assertEqual(saved[0]["truth"], "clic_reussi")
+            # Relance : idempotent, le worklist n'est pas modifié.
+            self.assertEqual(bdl5_measure.cmd_annotate(root, ann, wl), 0)
+            self.assertEqual(len(read_annotations_file(ann)), 1)
+
+    def test_annotate_without_worklist_returns_error(self):
+        with tempfile.TemporaryDirectory() as td:
+            self.assertEqual(
+                bdl5_measure.cmd_annotate(Path(td), Path(td) / "a.csv", Path(td) / "missing.csv"), 1)
