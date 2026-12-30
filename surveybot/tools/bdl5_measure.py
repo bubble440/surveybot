@@ -8,7 +8,7 @@ l'oracle CTA (`Survey/cta_oracle.py`). Aucun seuil de précision ni de rappel
 n'est fixé ici : l'outil mesure et rend les chiffres lisibles avec leurs
 effectifs ; la décision de clôture reste à l'utilisateur.
 
-Deux commandes :
+Trois commandes (report, worklist, annotate) :
   report    : rejoue l'oracle sur le corpus, confronte ses verdicts aux
               annotations humaines et affiche un rapport (inventaire,
               distribution, confrontation, couverture, listes de relecture).
@@ -16,6 +16,9 @@ Deux commandes :
               travail lisible (jamais versionné, jamais fusionné
               automatiquement dans le fichier d'annotations) pour juger sans
               rouvrir les fichiers de collecte bruts.
+
+  annotate  : fusionne dans le fichier d'annotations les jugements saisis dans
+              la colonne `truth` du worklist (validation identique à report).
 
 Unité de mesure : un enregistrement de clic = une ligne `kind="click"` d'un
 fichier de collecte. Les enregistrements de couverture (`kind="entry"`,
@@ -531,6 +534,32 @@ def cmd_worklist(root: Path, annotations_path: Path, output: Path) -> int:
     return 0
 
 
+def cmd_annotate(root: Path, annotations_path: Path, worklist: Path) -> int:
+    """Fusionne dans le fichier d'annotations les jugements saisis (colonne `truth`)
+    dans le fichier de travail. Seules les lignes dont `truth` est renseigné sont
+    prises ; les lignes invalides (clé inconnue, vocabulaire hors liste) sont
+    rejetées et listées, jamais écrites. Une annotation déjà présente pour la même
+    clé est remplacée par la nouvelle. Le fichier de travail n'est jamais modifié."""
+    if not worklist.is_file():
+        print(f"{worklist} introuvable : lance d'abord `worklist`.")
+        return 1
+    filled = [r for r in read_annotations_file(worklist) if str(r.get("truth") or "").strip()]
+    known = set(load_corpus(root)["clicks"])
+    new_valid, rejected = validate_annotations(filled, known)
+    existing_valid, _ = validate_annotations(read_annotations_file(annotations_path), known)
+    merged = {a["key"]: a for a in existing_valid}
+    merged.update({a["key"]: a for a in new_valid})
+    with annotations_path.open("w", encoding="utf-8-sig", newline="") as fh:
+        writer = csv.DictWriter(fh, fieldnames=ANNOTATION_FIELDS, delimiter=";")
+        writer.writeheader()
+        writer.writerows(merged[k] for k in sorted(merged))
+    print(f"{annotations_path} : {len(new_valid)} annotation(s) ajoutée(s)/mise(s) à jour, "
+          f"{len(merged)} au total, {len(rejected)} rejetée(s).")
+    for rej in rejected:
+        print(f"  rejet : {rej}")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -546,7 +575,15 @@ def main() -> int:
     w.add_argument("--annotations", type=Path, default=Path("bdl5_cta_annotations.csv"))
     w.add_argument("--output", type=Path, default=Path("bdl5_cta_worklist.csv"))
 
+    n = sub.add_parser("annotate", help="fusionner les `truth` remplis du worklist dans le fichier d'annotations")
+    n.add_argument("--root", type=Path, default=_default_root())
+    n.add_argument("--annotations", type=Path, default=Path("bdl5_cta_annotations.csv"))
+    n.add_argument("--worklist", type=Path, default=Path("bdl5_cta_worklist.csv"))
+
     args = parser.parse_args()
+
+    if args.cmd == "annotate":
+        return cmd_annotate(args.root, args.annotations, args.worklist)
 
     if args.cmd == "worklist":
         return cmd_worklist(args.root, args.annotations, args.output)
