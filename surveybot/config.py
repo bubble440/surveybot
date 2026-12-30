@@ -120,6 +120,32 @@ def should_pause_before_cta() -> bool:
     return getattr(sys.stdin, "isatty", lambda: False)()
 
 
+_CTA_MANUAL_WARNED = False
+
+
+def is_cta_manual_mode() -> bool:
+    """
+    Mode collecte CTA manuelle (SURVEY_BDL_CTA_MANUAL=1) : le bot saute extraction,
+    appel modèle et dispatcher ; l'opérateur sélectionne les réponses lui-même puis
+    appuie sur Entrée pour déclencher le clic CTA (et la collecte BDL cta habituelle).
+    Garde-fou : actif uniquement si BROWSER_MODE=attach ET RUN_ENV=local ET terminal
+    interactif. Sinon la variable est ignorée (1 log info) -> comportement normal.
+    """
+    global _CTA_MANUAL_WARNED
+    if not _env_truthy("SURVEY_BDL_CTA_MANUAL", "0"):
+        return False
+    if is_attach_mode() and RUN_ENV == "local" and should_block_for_input():
+        return True
+    if not _CTA_MANUAL_WARNED:
+        _CTA_MANUAL_WARNED = True
+        print(
+            "[CTA_MANUAL] SURVEY_BDL_CTA_MANUAL ignoré (requiert BROWSER_MODE=attach, "
+            f"RUN_ENV=local, terminal interactif) — BROWSER_MODE={BROWSER_MODE} RUN_ENV={RUN_ENV}",
+            flush=True,
+        )
+    return False
+
+
 def is_freeze_mode_enabled() -> bool:
     """
     Retourne True si le mode gel d'observation (FREEZE_ON_TRIGGER=1) est actif.
