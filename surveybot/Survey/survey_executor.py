@@ -117,6 +117,46 @@ def _local_pause_before_cta(reason: str = "") -> None:
     except Exception:
         return
 
+def _manual_cta_collect_step(driver) -> bool:
+    """
+    Mode SURVEY_BDL_CTA_MANUAL : étape unique "pause Entrée -> clic CTA habituel".
+    Aucune extraction / appel modèle / dispatch : l'opérateur a déjà sélectionné les
+    réponses à la main. Réutilise telle quelle la séquence CTA normale (pause, clic via
+    try_click_navigation_cta_any_context — qui referme lui-même le menu tagbox —, attente
+    de navigation) donc la collecte BDL cta (_click_with_intercept) se déclenche comme
+    d'habitude. Aucun état issu de l'extraction n'est requis par ce chemin.
+    Retourne True (page traitée) ; False seulement si l'opérateur interrompt (EOF).
+    """
+    import Survey.input_handler as input_handler
+    import Management.redirect_watcher as redirect_watcher
+    try:
+        before_url = driver.url
+        before_sig = redirect_watcher._dom_signature(driver)
+        print("[LOCAL][PAUSE] Appuie sur <Enter> pour autoriser le clic CTA (navigation_cta)", flush=True)
+        try:
+            input()
+        except EOFError:
+            print("[CTA_MANUAL] stdin fermé -> arrêt", flush=True)
+            return False
+        clicked = input_handler.try_click_navigation_cta_any_context(driver)
+        if clicked:
+            changed = redirect_watcher.wait_for_navigation_or_dom_change(
+                driver, before_url=before_url, before_sig=before_sig, timeout=10
+            )
+            if changed:
+                _kind = "URL" if changed.url_changed else "DOM-only (SPA)"
+                print(f" Navigation détectée après CTA ({_kind}).")
+                if _kind == "DOM-only (SPA)":
+                    if redirect_watcher.wait_for_dom_stabilization_after_cta_nav(driver, timeout=5.0):
+                        log_debug("[CTA_NAV_STABILIZE]", "dom_stable=true après navigation DOM-only")
+        else:
+            log_info("[CTA_MANUAL]", "aucun CTA cliqué sur cette page")
+    except KeyboardInterrupt:
+        raise
+    except Exception as exc:
+        log_debug("[CTA_MANUAL]", f"erreur non bloquante: {type(exc).__name__}: {exc}")
+    return True
+
 def _is_visible_js(driver, el) -> bool:
     """
     Fallback JavaScript pour la visibilité d'un élément.
@@ -2199,6 +2239,12 @@ def execute_survey_page(driver, account_id, api_key, ctx=None, platform=None):
     import Survey.batch_response_parser as batch_response_parser
 
     page = driver
+
+    # Mode collecte CTA manuelle (attach local uniquement) : branche additive en amont,
+    # court-circuite extraction / modèle / dispatcher. Inactif par défaut.
+    from config import is_cta_manual_mode
+    if is_cta_manual_mode():
+        return _manual_cta_collect_step(driver)
 
     # =========================================================================
     # PATCH: Récupération erreur réseau Chrome (ERR_TUNNEL_CONNECTION_FAILED)
