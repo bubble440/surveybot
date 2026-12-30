@@ -1508,7 +1508,7 @@ tous deux vides (faux positif construit par conception).
 
 | Étape | Contenu | Fichiers |
 |---|---|---|
-| 1 — trace CTA passive | un événement par clic passant par `_click_with_intercept` : cible, mode, appelant, retour, `marker_status` (`ok`, `empty_before`, `empty_after`, `both_empty`, `not_collected`), `signals_changed` (liste fermée : `url`, `doc`, `txt`, `qNodes`, `notifSig`, `progGridSig`), rapport d'interception en mode `CTA_INTERCEPT_ONLY` ; buffer thread-local borné (200), en mémoire seule, sans I/O | `Survey/cta_trace.py`, `Survey/page_snapshot.py` (`_install_cta_observer`) |
+| 1 — trace CTA passive | un événement par clic passant par `_click_with_intercept` : cible, mode, appelant, retour, `marker_status` (`ok`, `empty_before`, `empty_after`, `both_empty`, `not_collected`), `signals_changed` (liste fermée : `url`, `doc`, `txt`, `qNodes`, `notifSig`, `progGridSig`, `qcRadioSig`), rapport d'interception en mode `CTA_INTERCEPT_ONLY` ; buffer thread-local borné (200), en mémoire seule, sans I/O | `Survey/cta_trace.py`, `Survey/page_snapshot.py` (`_install_cta_observer`) |
 | 2 — couverture déclarée | classement de chaque appel de plus haut niveau des 10 fonctions publiques en `observed` / `unobserved_path` / `no_click` / `raised` ; compteurs par fonction, détails des seuls `unobserved_path` (anneau de 50) ; rebind des modules ayant importé ces fonctions par valeur (indépendant de l'ordre d'import) ; API `coverage()` / `drain_coverage()` | `Survey/cta_trace.py`, `Survey/page_snapshot.py` (`_install_cta_coverage_observer`) |
 | 3 — non-régression | comportement actuel de `cta_handler.py` figé : tableau de vérité de `_did_progress` (trois comportements discutables marqués « PIN »), marqueur, budget de re-clic, mode `CTA_INTERCEPT_ONLY`, transparence de l'enveloppe sur la vraie fonction, absence de dépendance de `cta_handler.py` vers la couche BDL | `tests/test_bdl5_cta_handler_nonregression.py` (35 tests) |
 
@@ -1647,7 +1647,7 @@ proposition du 2026-11-17 et prolongent la règle cible de §20 quater) :
 | Événement de clic (mode normal) | Verdict proposé |
 |---|---|
 | au moins un signal fort (`url`, `doc`, `qNodes`) | `PASS` |
-| signaux faibles seuls (`txt`, `notifSig`, `progGridSig`) | `INCONCLUSIVE` |
+| signaux faibles seuls (`txt`, `notifSig`, `progGridSig`, `qcRadioSig`) | `INCONCLUSIVE` |
 | `marker_status=ok`, aucun signal | `SUSPECTED` |
 | `marker_status` différent de `ok`, aucun signal | `INCONCLUSIVE` |
 | exception levée par la fonction de clic | `INCONCLUSIVE` |
