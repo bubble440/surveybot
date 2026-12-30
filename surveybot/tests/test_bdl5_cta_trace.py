@@ -44,11 +44,11 @@ def tearDownModule():
         _ENV_PATCH.stop()
 
 
-_EMPTY = {"url": "", "txt": "", "qNodes": -1, "notifSig": "", "progGridSig": ""}
+_EMPTY = {"url": "", "txt": "", "qNodes": -1, "notifSig": "", "progGridSig": "", "qcRadioSig": ""}
 
 
-def _m(url="https://s.example/p1", txt="Question 1", q=3, notif="", grid=""):
-    return {"url": url, "txt": txt, "qNodes": q, "notifSig": notif, "progGridSig": grid}
+def _m(url="https://s.example/p1", txt="Question 1", q=3, notif="", grid="", qc=""):
+    return {"url": url, "txt": txt, "qNodes": q, "notifSig": notif, "progGridSig": grid, "qcRadioSig": qc}
 
 
 class MarkerStatusTests(unittest.TestCase):
@@ -82,6 +82,7 @@ class SignalsChangedTests(unittest.TestCase):
         self.assertEqual(signals_changed(_m(), _m(q=4)), ["qNodes"])
         self.assertEqual(signals_changed(_m(), _m(notif="error::x")), ["notifSig"])
         self.assertEqual(signals_changed(_m(), _m(grid="1::a::b")), ["progGridSig"])
+        self.assertEqual(signals_changed(_m(), _m(qc="QID1~1::Carte A")), ["qcRadioSig"])
 
     def test_zero_to_positive_question_nodes_detected(self):
         # Comparaison brute : 0 -> 2 est un changement (pas de conversion `or -1`).

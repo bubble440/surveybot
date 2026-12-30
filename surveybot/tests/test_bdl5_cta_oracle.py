@@ -141,6 +141,17 @@ class RuleFiveWeakSignalsOnlyTests(unittest.TestCase):
         r = evaluate_cta_click(rec)
         self.assertEqual((r["verdict"], r["reason"]), (INCONCLUSIVE, REASON_WEAK_SIGNALS_ONLY))
 
+    def test_qc_radio_sig_only_is_inconclusive_not_suspected(self) -> None:
+        # Carrousel Qualtrics RADIO Matrix/Likert : un clic qui fait réellement
+        # progresser la carte visible ne change ni qNodes ni doc ni url (SPA,
+        # mêmes noeuds de question) -> seul qcRadioSig change. Doit rester
+        # INCONCLUSIVE (signal faible), jamais SUSPECTED à tort.
+        rec = _click(signals=["qcRadioSig"])
+        rec["marker_before"]["qcRadioSig"] = "QID1~1::Carte A"
+        rec["marker_after"]["qcRadioSig"] = "QID1~1::Carte B"
+        r = evaluate_cta_click(rec)
+        self.assertEqual((r["verdict"], r["reason"]), (INCONCLUSIVE, REASON_WEAK_SIGNALS_ONLY))
+
 
 class RuleSixAndSevenNoSignalTests(unittest.TestCase):
     def test_no_signal_marker_ok_is_suspected(self) -> None:
