@@ -50,6 +50,10 @@ Colonne `note` : texte libre optionnel.
 Une annotation dont la clé est inconnue du corpus, ou dont `truth`/
 `transition_type` sort du vocabulaire fermé, est rejetée explicitement
 (jamais silencieuse, jamais fatale) et listée dans le rapport.
+
+cd C:\projects\Surveys\surveybot\surveybot
+python -m tools.bdl5_measure report
+python -m tools.bdl5_measure worklist
 """
 
 from __future__ import annotations
@@ -91,7 +95,7 @@ _STR_LIMIT = 80
 
 
 def _default_root() -> Path:
-    return Path(os.getenv("SURVEY_BDL_CTA_COLLECT_DIR", "./bdl_collect_cta"))
+    return Path(os.getenv("SURVEY_BDL_CTA_COLLECT_DIR", "../bdl_collect_cta"))
 
 
 def _clean(text: Any, limit: int = _STR_LIMIT) -> str:

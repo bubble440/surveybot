@@ -652,14 +652,14 @@ def _phase1a_enabled() -> bool:
     return value in {"1", "true", "yes", "on"}
 
 
-def _bdl_collect_enabled() -> bool:
+def _bdl_action_collect_enabled() -> bool:
     """BDL-2b : mode collecte des plans d'actions PASS (activé par défaut ; "0" le désactive).
 
     Flag DISTINCT de SURVEY_OBSERVABILITY. Le hook d'action n'étant installé que
     si l'observabilité est active, le mode collecte la suppose active : sans elle,
     ce flag n'a aucun effet.
     """
-    value = (os.getenv("SURVEY_BDL_COLLECT", "1") or "").strip().lower()
+    value = (os.getenv("SURVEY_BDL_COLLECT", "0") or "").strip().lower()
     return value in {"1", "true", "yes", "on"}
 
 
@@ -670,7 +670,7 @@ def _bdl_extract_collect_enabled() -> bool:
     Indépendant de SURVEY_SNAPSHOT : la collecte n'écrit qu'un JSON léger,
     sans DOM ni screenshot, donc ne dépend pas de la capture lourde.
     """
-    value = (os.getenv("SURVEY_BDL_EXTRACT_COLLECT", "1") or "").strip().lower()
+    value = (os.getenv("SURVEY_BDL_EXTRACT_COLLECT", "0") or "").strip().lower()
     return value in {"1", "true", "yes", "on"}
 
 
@@ -881,7 +881,7 @@ def _install_action_observer() -> None:
                         runtime_state=runtime_state_after,
                         action_trace=action_trace,
                     )
-                elif _bdl_collect_enabled():
+                elif _bdl_action_collect_enabled():
                     # BDL-2b : plan jugé PASS -> collecte des faits runtime
                     # avant/après dans un emplacement distinct des failure cases.
                     _collect_action_pass(driver, actions, result, report, runtime_state_before)
