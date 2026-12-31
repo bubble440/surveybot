@@ -17,5 +17,9 @@
 20261230_150215_6984_00000_extraction_pass;2026-12-30T15:02:15;https://ergoquest26.com/cgi-bin/eq202679056026/a.pl;;;(page : blocs manquants ?);;;;;MISSING;
 20261231_054240_14828_00001_extraction_pass;2026-12-31T05:42:40;https://ergoquest26.com/cgi-bin/eq202679056026/a.pl;0;text;Dans quelle mesure chacun de ces facteurs constitue-t-il un frein à votre volon;0;SUSPECTED;dom_interactive_controls_uncovered;;BAD;
 20261231_054240_14828_00001_extraction_pass;2026-12-31T05:42:40;https://ergoquest26.com/cgi-bin/eq202679056026/a.pl;;;(page : blocs manquants ?);;;;;MISSING;
-;;;;;;;;;;;
-;;;;;;;;;;;
+20261231_064036_13788_00002_extraction_pass;2026-12-31T06:40:36;https://ergoquest26.com/cgi-bin/eq202679056026/a.pl;0;radio;En politique, vous considérez-vous comme de gauche, du centre ou de droite ? Ce;1;SUSPECTED;dom_interactive_controls_uncovered;;BAD;
+20261231_064036_13788_00002_extraction_pass;2026-12-31T06:40:36;https://ergoquest26.com/cgi-bin/eq202679056026/a.pl;1;radio;En politique, vous considérez-vous comme de gauche, du centre ou de droite ? Ga;1;SUSPECTED;dom_interactive_controls_uncovered;;BAD;
+20261231_064036_13788_00002_extraction_pass;2026-12-31T06:40:36;https://ergoquest26.com/cgi-bin/eq202679056026/a.pl;2;radio;En politique, vous considérez-vous comme de gauche, du centre ou de droite ? Ga;1;SUSPECTED;dom_interactive_controls_uncovered;;BAD;
+20261231_064036_13788_00002_extraction_pass;2026-12-31T06:40:36;https://ergoquest26.com/cgi-bin/eq202679056026/a.pl;;;(page : blocs manquants ?);;;;;MISSING;
+20261231_064830_14676_00003_extraction_pass;2026-12-31T06:48:30;https://www.research.net/r/QGBZ3N3;0;radio;* 2. Quel est votre âge ? (Required.);0;BUG_CONFIRMED;choice_without_options;;BAD;
+20261231_064830_14676_00003_extraction_pass;2026-12-31T06:48:30;https://www.research.net/r/QGBZ3N3;;;(page : blocs manquants ?);;;;;MISSING;
