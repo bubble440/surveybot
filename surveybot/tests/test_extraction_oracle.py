@@ -113,6 +113,52 @@ class ExtractionOracleTests(unittest.TestCase):
         out = evaluate_extraction_pass({"blocks": blocks})
         self.assertEqual([b["verdict"] for b in out["blocks"]], [PASS, PASS])
 
+    def test_dom_coverage_radio_group_mismatch_suspected(self) -> None:
+        # (a) Matrice native à 3 groupes radio réels (DOM) désagrégée en 15 blocs
+        # radio à 1 option (même motif que la règle v2, vu ici via le résumé DOM).
+        blocks = [
+            _block("radio", options=(opt,), question=f"Enonce {row}", target_id=f"t{row}_{col}",
+                   context={"group_key": f"radio:name:row{row}_col{col}"})
+            for row in range(3)
+            for col, opt in enumerate(["A", "B", "C", "D", "E"])
+        ]
+        out = evaluate_extraction_pass({"blocks": blocks, "dom_summary": {"radio_group_count": 3}})
+        for b in out["blocks"]:
+            self.assertEqual(b["verdict"], SUSPECTED)
+            self.assertIn("dom_interactive_controls_uncovered", b["signals"])
+
+    def test_dom_coverage_text_like_undercount_suspected(self) -> None:
+        # (b) Matrice de 11 champs texte éditables extraite en 1 seul bloc texte
+        # (le résumé DOM voit 11 champs text-like visibles/éditables).
+        block = _block("text", options=(), question="Repartissez 100 points", target_id="single_f34_01")
+        out = evaluate_extraction_pass({"blocks": [block], "dom_summary": {"text_like_count": 11}})
+        r = out["blocks"][0]
+        self.assertEqual(r["verdict"], SUSPECTED)
+        self.assertIn("dom_interactive_controls_uncovered", r["signals"])
+
+    def test_dom_coverage_matching_counts_passes(self) -> None:
+        # (c) Page correctement extraite : le résumé DOM confirme la couverture,
+        # aucun signal ne se déclenche -> PASS inchangé.
+        blocks = [_block("text", options=(), question=f"Q{i}", target_id=f"t{i}") for i in range(11)]
+        out = evaluate_extraction_pass({"blocks": blocks, "dom_summary": {"text_like_count": 11}})
+        self.assertEqual([b["verdict"] for b in out["blocks"]], [PASS] * 11)
+
+    def test_dom_coverage_abstains_without_dom_summary(self) -> None:
+        # (d) Payload sans résumé DOM (anciens payloads, collecte indisponible) :
+        # verdict strictement identique à l'existant (abstention totale sur v3).
+        block = _block("text", options=(), question="Repartissez 100 points", target_id="single_f34_01")
+        r = _one(block)
+        self.assertEqual(r["verdict"], PASS)
+        self.assertNotIn("signals", r)
+
+    def test_dom_coverage_abstains_on_matrix_block_page(self) -> None:
+        # Non-régression : une page avec un bloc itype="matrix" (contrat non 1:1
+        # déjà accepté) n'est jamais signalée par la règle v3, même avec un
+        # résumé DOM très différent du nombre de blocs.
+        blocks = [_block("matrix", options=()), _block("text", options=(), question="Q")]
+        out = evaluate_extraction_pass({"blocks": blocks, "dom_summary": {"text_like_count": 99}})
+        self.assertEqual(out["blocks"][1]["verdict"], PASS)
+
     def test_summary_and_malformed_payloads_never_raise(self) -> None:
         out = evaluate_extraction_pass({"blocks": [_block(), _block(options=()), "junk", {"itype": None}]})
         self.assertEqual(out["summary"], {PASS: 1, BUG_CONFIRMED: 1, INCONCLUSIVE: 1})

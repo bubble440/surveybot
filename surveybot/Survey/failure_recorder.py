@@ -352,6 +352,91 @@ def _lighten_block(block: Any) -> dict:
     return out
 
 
+# BDL-4 étape 5 : résumé factuel des contrôles interactifs visibles/éditables du
+# DOM au moment de l'extraction (hors cachés/désactivés/lecture seule), pour les
+# types natifs que le bot sait remplir. Générique (aucune logique par plateforme),
+# lecture seule (aucun clic, aucune saisie), best-effort : toute erreur ou budget
+# dépassé -> absence de résumé, jamais d'exception, jamais de ralentissement
+# significatif. Ne concerne ni l'extraction ni la navigation : purement informatif
+# pour l'oracle (Survey/extraction_oracle.py, clé "dom_summary").
+_DOM_SUMMARY_MAX_ELEMENTS = 3000  # budget de boucle JS ; au-delà, scan tronqué + log
+
+_DOM_SUMMARY_JS = """() => {
+  const MAX = %(max)s;
+  const isVisible = (el) => {
+    if (!el.isConnected) return false;
+    const rects = el.getClientRects();
+    if (!rects || rects.length === 0) return false;
+    const style = window.getComputedStyle(el);
+    return style.visibility !== 'hidden' && style.display !== 'none';
+  };
+  const forms = document.forms ? Array.from(document.forms) : [];
+  const root = forms.length
+    ? forms.reduce((best, f) => (
+        f.querySelectorAll('input,textarea').length >
+        best.querySelectorAll('input,textarea').length ? f : best
+      ), forms[0])
+    : document.body;
+  if (!root) return null;
+
+  const all = Array.from(root.querySelectorAll('input, textarea'));
+  const capped = all.length > MAX;
+  const inputs = capped ? all.slice(0, MAX) : all;
+
+  const TEXT_TYPES = new Set(['text', 'number', 'tel', 'email', '']);
+  let textLike = 0;
+  const radioNames = new Set();
+
+  for (const el of inputs) {
+    if (el.disabled || el.hidden) continue;
+    if (!isVisible(el)) continue;
+    if (el.tagName.toLowerCase() === 'textarea') {
+      if (!el.readOnly) textLike++;
+      continue;
+    }
+    const type = (el.getAttribute('type') || '').toLowerCase();
+    if (type === 'radio') {
+      const name = el.getAttribute('name');
+      if (name) radioNames.add(name);
+      continue;
+    }
+    if (TEXT_TYPES.has(type) && !el.readOnly) textLike++;
+  }
+
+  return { text_like_count: textLike, radio_group_count: radioNames.size, capped: capped };
+}""" % {"max": _DOM_SUMMARY_MAX_ELEMENTS}
+
+
+def _collect_dom_interactive_summary(driver) -> Optional[dict]:
+    """Résumé {"text_like_count", "radio_group_count"} ou None (best-effort).
+
+    Lecture seule, scopée au plus grand <form> de la page (heuristique générique :
+    la zone de question d'un survey est presque toujours un <form>), sinon
+    `document.body`. Ne lève jamais ; un échec de collecte vaut absence de résumé.
+    """
+    try:
+        evaluate = getattr(driver, "evaluate", None)
+        if not callable(evaluate):
+            return None
+        raw = evaluate(_DOM_SUMMARY_JS)
+        if not isinstance(raw, dict):
+            return None
+        if raw.get("capped"):
+            log_debug(
+                "[BDL_COLLECT]",
+                f"dom_summary budget dépassé (> {_DOM_SUMMARY_MAX_ELEMENTS} éléments) -> scan tronqué",
+            )
+        out: dict = {}
+        for key in ("text_like_count", "radio_group_count"):
+            value = raw.get(key)
+            if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+                out[key] = value
+        return out or None
+    except Exception as exc:
+        log_debug("[BDL_COLLECT]", f"dom_summary indisponible: {type(exc).__name__}: {exc}")
+        return None
+
+
 def record_collected_extraction(
     driver,
     *,
@@ -382,6 +467,12 @@ def record_collected_extraction(
             "blocks_total": len(blocks),
             "rule_events": events,
         }
+
+        # BDL-4 étape 5 : résumé DOM additif (cf. _collect_dom_interactive_summary) ;
+        # absent si indisponible/désactivé, jamais inventé.
+        dom_summary = _collect_dom_interactive_summary(driver)
+        if dom_summary is not None:
+            payload["dom_summary"] = dom_summary
 
         # BDL-4 étape 3 : verdict d'observation calculé sur TOUS les blocs allégés
         # (avant troncature par budget). Purement additif : n'influence ni le

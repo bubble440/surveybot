@@ -35,6 +35,19 @@ aucune I/O ni comparaison au DOM) :
           normalisé), chacun avec exactement 1 option fiable (non tronquée)
           -> SUSPECTED (jamais BUG_CONFIRMED : des widgets légitimes à 1 option
           isolée existent, ex. case de consentement).
+
+Règle v3, additive — seule règle qui compare au DOM, et uniquement via le fait
+précalculé `payload["dom_summary"]` (écrit par Survey/failure_recorder.py à la
+collecte ; best-effort, absent par défaut). L'évaluation elle-même reste une
+fonction pure : aucun navigateur, aucune I/O ici, seulement la lecture d'un fait
+déjà fourni dans le payload :
+  radio/text/textarea/number : nombre de blocs de la catégorie sur la page !=
+          comptage DOM correspondant (`dom_summary.radio_group_count` /
+          `text_like_count`) -> SUSPECTED sur les blocs de cette catégorie.
+          Abstention totale si `dom_summary` absent (anciens payloads : verdict
+          inchangé) ou si la page contient un bloc itype="matrix" (ce contrat
+          autorise déjà une matrice à être couverte par UN bloc non 1:1 avec le
+          DOM ; comparer serait un faux positif garanti).
 """
 
 import unicodedata
@@ -62,6 +75,16 @@ _CONTRACT_ITYPES = _CHOICE_ITYPES | _TEXT_ITYPES | _ABSTAIN_ITYPES
 # Règle v2 (signal page-level additif, cf. docstring du module).
 _MIN_SIBLING_RADIO_CLUSTER = 3
 _MAX_BLOCKS_FOR_SIBLING_SCAN = 500  # budget de boucle ; au-delà, abstention contrôlée
+
+# Règle v3 (signal DOM-coverage additif, cf. docstring du module).
+_MAX_BLOCKS_FOR_DOM_COVERAGE_SCAN = 500  # budget de boucle ; au-delà, abstention contrôlée
+# Catégorie itype -> clé correspondante dans payload["dom_summary"].
+_DOM_COVERAGE_CATEGORIES = {
+    "radio": "radio_group_count",
+    "text": "text_like_count",
+    "textarea": "text_like_count",
+    "number": "text_like_count",
+}
 
 
 def _norm_lc(value: Any) -> str:
@@ -158,7 +181,43 @@ def _sibling_single_option_radio_clusters(entries: list) -> set:
     return flagged
 
 
-def _evaluate_block(block: dict, index: int, shared_keys: set, sibling_cluster_idx: set) -> dict:
+def _dom_coverage_mismatch_idx(entries: list, payload: Any) -> set:
+    """Indices des blocs radio/text/textarea/number à signaler pour la règle v3.
+
+    Compare, par catégorie (`_DOM_COVERAGE_CATEGORIES`), le nombre de blocs
+    extraits de cette catégorie au comptage DOM correspondant (fait précalculé,
+    jamais recalculé ici : aucune I/O dans ce module). Abstention totale si le
+    résumé est absent (payload ancien ou collecte indisponible) ou si la page
+    contient un bloc itype="matrix" (contrat non 1:1 déjà accepté ailleurs).
+    """
+    dom_summary = payload.get("dom_summary") if isinstance(payload, dict) else None
+    if not isinstance(dom_summary, dict):
+        return set()
+    if any(_norm_lc(b.get("itype")) == "matrix" for b in entries):
+        return set()
+    if len(entries) > _MAX_BLOCKS_FOR_DOM_COVERAGE_SCAN:
+        log_debug("oracle_dom_coverage", f"budget depasse ({len(entries)} blocs) -> abstention")
+        return set()
+
+    idx_by_dom_key: dict = {}
+    for i, b in enumerate(entries):
+        dom_key = _DOM_COVERAGE_CATEGORIES.get(_norm_lc(b.get("itype")))
+        if dom_key:
+            idx_by_dom_key.setdefault(dom_key, []).append(i)
+
+    flagged: set = set()
+    for dom_key, idxs in idx_by_dom_key.items():
+        dom_count = dom_summary.get(dom_key)
+        if not isinstance(dom_count, int) or isinstance(dom_count, bool) or dom_count < 0:
+            continue
+        if len(idxs) != dom_count:
+            flagged.update(idxs)
+    return flagged
+
+
+def _evaluate_block(
+    block: dict, index: int, shared_keys: set, sibling_cluster_idx: set, dom_coverage_idx: set,
+) -> dict:
     itype = _norm_lc(block.get("itype"))
     item: dict = {"index": index, "target_id": block.get("target_id") or None, "itype": itype or None}
 
@@ -177,6 +236,9 @@ def _evaluate_block(block: dict, index: int, shared_keys: set, sibling_cluster_i
         if itype == "radio" and index in sibling_cluster_idx:
             # Additif, enregistré après les signaux v1 : cf. docstring du module.
             signals = signals + [("sibling_single_option_radio_cluster", SUSPECTED)]
+        if index in dom_coverage_idx:
+            # Additif, enregistré après les signaux précédents : cf. docstring du module.
+            signals = signals + [("dom_interactive_controls_uncovered", SUSPECTED)]
         if signals:
             item["verdict"] = max((v for _, v in signals), key=lambda v: _RANK[v])
             item["signals"] = [s for s, _ in signals]
@@ -207,12 +269,16 @@ def evaluate_extraction_pass(payload: Any) -> Optional[dict]:
         sibling_cluster_idx = _sibling_single_option_radio_clusters(entries)
     except Exception:
         sibling_cluster_idx = set()
+    try:
+        dom_coverage_idx = _dom_coverage_mismatch_idx(entries, payload)
+    except Exception:
+        dom_coverage_idx = set()
 
     results = []
     summary: dict = {}
     for i, b in enumerate(entries):
         try:
-            item = _evaluate_block(b, i, shared_keys, sibling_cluster_idx)
+            item = _evaluate_block(b, i, shared_keys, sibling_cluster_idx, dom_coverage_idx)
         except Exception:
             item = {"index": i, "verdict": INCONCLUSIVE, "reason": "oracle_error"}
         results.append(item)

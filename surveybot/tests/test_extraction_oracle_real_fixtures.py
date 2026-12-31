@@ -104,6 +104,25 @@ BLOCKS_ERGOQUEST_MATRIX_MISCUT = [
 ]
 
 
+# Matrice ErgoQuest à répartition de points (11 énoncés + 1 ligne « Total » en
+# lecture seule) extraite en un unique bloc texte (ciblant le premier champ) au
+# lieu de 11 blocs text (bug BDL-4, annotation `truth=BAD`). Le résumé DOM
+# (`dom_summary`) reflète les 11 champs visibles/éditables réellement présents
+# (la ligne Total, readonly, est exclue par construction du résumé réel).
+BLOCK_ERGOQUEST_POINTS_MATRIX_UNDEREXTRACTED = {
+    "itype": "text",
+    "question": "Dans quelle mesure chacun de ces facteurs constitue-t-il un frein à votre volonté de "
+                "déménager dans un autre pays de l’Union européenne afin de trouver de meilleures opportunités "
+                "professionnelles ? Veuillez répartir 100 points. points Recherche d’un nouvel emploi / "
+                "interruption de carrière Perturbation de l’emploi de mon/ma conjoint(e) ou partenaire "
+                "(0 si sans objet) Changement d’école des enfants (0 si sans objet) Éloignement de la famille "
+                "et des amis Vente du logement / recherche d’un nouveau logement (0 si locataire)",
+    "min_select": 1, "max_select": 1, "target_id": "single_b4f7f52a987c", "options": [], "options_count": 0,
+    "context": {"kind": "single", "tag": "input", "name": "F34_01T01", "id": "F34_01T01", "role": None,
+                "native_date_input": False, "ifop_zip2city_widget": False, "surveyjs_sd_dropdown_widget": False},
+}
+
+
 def _verdicts(blocks: list) -> list:
     out = evaluate_extraction_pass({"blocks": blocks})
     return [(b["verdict"], b.get("reason")) for b in out["blocks"]]
@@ -137,6 +156,17 @@ class ExtractionOracleRealFixtureTests(unittest.TestCase):
         for b in out["blocks"]:
             self.assertEqual(b["verdict"], SUSPECTED)
             self.assertIn("sibling_single_option_radio_cluster", b["signals"])
+
+    def test_ergoquest_points_matrix_underextracted_is_suspected_with_dom_summary(self) -> None:
+        """Bug BDL-4 (règle v3) : annotation `truth=BAD`, visible seulement via dom_summary."""
+        payload = {"blocks": [BLOCK_ERGOQUEST_POINTS_MATRIX_UNDEREXTRACTED], "dom_summary": {"text_like_count": 11}}
+        out = evaluate_extraction_pass(payload)
+        self.assertEqual(out["blocks"][0]["verdict"], SUSPECTED)
+        self.assertIn("dom_interactive_controls_uncovered", out["blocks"][0]["signals"])
+
+    def test_ergoquest_points_matrix_without_dom_summary_unchanged(self) -> None:
+        """Sans résumé DOM (collecte antérieure à la règle v3) : verdict identique à l'existant."""
+        self.assertEqual(_verdicts([BLOCK_ERGOQUEST_POINTS_MATRIX_UNDEREXTRACTED]), [(PASS, None)])
 
 
 if __name__ == "__main__":

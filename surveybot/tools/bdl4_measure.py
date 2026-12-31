@@ -61,6 +61,7 @@ SIGNAL_LEVEL = {
     "duplicate_options": "SUSPECTED",
     "text_with_options": "SUSPECTED",
     "sibling_single_option_radio_cluster": "SUSPECTED",
+    "dom_interactive_controls_uncovered": "SUSPECTED",
 }
 
 
