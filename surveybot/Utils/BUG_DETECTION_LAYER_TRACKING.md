@@ -1,7 +1,7 @@
 # BUG DETECTION LAYER --- SUIVI DU CHANTIER
 
 **Projet :** SurveyBot\
-**Statut :** EN COURS --- BDL-0, 1, 3, 4, 5 v1 clos ; BDL-5 v2 : collecte, oracle minimal (`Survey/cta_oracle.py`) et outil de mesure (`tools/bdl5_measure.py`) livrés, mesure sur corpus réel à faire ; BDL-6 à 9 non commencés (voir §23 et §25)\
+**Statut :** EN COURS --- BDL-0, 1, 3, 4, 5 v1 clos ; BDL-5 v2 : collecte, oracle minimal (`Survey/cta_oracle.py`) et outil de mesure (`tools/bdl5_measure.py`) livrés, mesure sur corpus réel à faire ; BDL-6 à 9 non commencés ; BDL-4 : nouvelle collecte/annotation d'extraction repartie de zéro le 2026-12-30 (voir §25) (voir §23 et §25)\
 **Périmètre :** détection indépendante et évaluation des anomalies
 d'exécution avant déclenchement de l'AutoFix\
 **Relation avec l'AutoFix :** amont direct du pipeline de failure cases
@@ -2054,6 +2054,7 @@ ajoutée.
 ``` text
 Bug Detection Layer       EN COURS (BDL-0, 1, 3, 4, 5 v1 clos ; BDL-5 v2 en cours ; BDL-6 à 9 non commencés)
 Extraction oracle         TERMINÉ (BDL-4 clos le 2026-11-16 : oracle d'observation livré, mesuré sur 26 pages ; 0 déclenchement, angle mort documenté)
+                          (2026-12-30 : ancien corpus supprimé, nouvelle collecte/annotation en cours ; 1er cas : matrice 3×5 extraite en 15 blocs, verdict PASS = faux négatif)
 Action oracle             TERMINÉ (BDL-3 clos le 2026-11-05 : oracle d'observation livré, 1re collecte faite)
 CTA oracle                EN COURS (BDL-5 v2 : observabilité v1 le 2026-11-17 ; collecte JSONL, oracle minimal `Survey/cta_oracle.py` (verdict inscrit dans la collecte) et outil `tools/bdl5_measure.py` livrés ; mesure sur corpus réel annoté à faire ; aucun failure case alimenté)
 CTA slider handling       À intégrer explicitement
@@ -2416,3 +2417,33 @@ BDL-2 (corpus)      → BDL-2 (index + mode collecte)
    non modifiée par ce patch. Prochaine étape inchangée : quelques jours de
    collecte réelle, puis cadrage et outillage de l'étape 3 (annotation et
    mesure, partagé avec BDL-6).
+
+## 2026-12-30 — Reprise de la collecte d'extraction, outillage CTA, priorités
+
+1. Priorité de finition fixée par l'utilisateur : action et extraction avant
+   CTA (la plupart des clics CTA réussissent ; l'oracle CTA reste utile mais
+   passe en 3e).
+2. Outillage CTA livré (branche BDL) : mode `SURVEY_BDL_CTA_MANUAL` (attach
+   local uniquement : saute extraction, modèle et dispatcher, pause Entrée puis
+   chemin CTA habituel, collecte `cta` incluse) et commande
+   `tools/bdl5_measure.py annotate` (fusionne les `truth` remplis du worklist
+   dans `bdl5_cta_annotations.csv`).
+3. Corpus CTA : 19 clics uniques (hôtes samplicio, nielsen, purespectrum,
+   predictiv, ergoquest) ; oracle : 18 `PASS`, 1 `INCONCLUSIVE`
+   (`weak_signals_only`) ; annotation 0/19 à cette date. Le corpus ne contient
+   que des succès apparents : aucun rappel mesurable tant qu'aucun clic raté
+   n'est collecté.
+4. Extraction : l'utilisateur a supprimé l'ancienne collecte
+   (`bdl_collect_extraction`) ; l'annotation `bdl4_annotations.csv` repart de
+   zéro (la mesure du 2026-11-16 reste l'historique de référence). Rappel :
+   colonne `truth` (`OK`/`BAD`/`UNSURE`/`MISSING`), une ligne « page » par
+   dossier ; le plafond C1 de 3 pages par hôte compte des pages (dossiers),
+   pas des lignes.
+5. Premier cas de la nouvelle collecte (ergoquest26.com) : matrice 3 lignes ×
+   5 colonnes (radios-images) extraite en 15 blocs `radio` d'une option chacun,
+   tous de même question ; verdict oracle `PASS` sur les 15 blocs ; extraction
+   fausse selon l'utilisateur. Faux négatif de l'oracle : deuxième erreur de
+   contenu invisible à l'oracle structurel après le cas `qHab` du 2026-11-16.
+   Le classifieur avait pourtant reconnu `matrix_rows_single_choice`. Aucune
+   décision prise à ce jour sur une règle d'oracle ni sur la correction de
+   l'extracteur (celle-ci relève du flux normal de correction de bug).
