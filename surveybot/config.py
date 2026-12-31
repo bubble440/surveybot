@@ -132,7 +132,7 @@ def is_cta_manual_mode() -> bool:
     interactif. Sinon la variable est ignorée (1 log info) -> comportement normal.
     """
     global _CTA_MANUAL_WARNED
-    if not _env_truthy("SURVEY_BDL_CTA_MANUAL", "1"):
+    if not _env_truthy("SURVEY_BDL_CTA_MANUAL", "0"):
         return False
     if is_attach_mode() and RUN_ENV == "local" and should_block_for_input():
         return True

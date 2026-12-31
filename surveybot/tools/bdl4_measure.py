@@ -20,6 +20,10 @@ Vérité terrain (colonne `truth`, remplie à la main en regardant la page) :
   MISSING (ligne ajoutée à la main, `block_index` vide) un bloc attendu est absent
 Une ligne « page » (`block_index` vide) est générée pour chaque page : OK si rien
 d'autre n'était attendu, MISSING s'il manque au moins un bloc.
+
+cd C:\projects\Surveys\surveybot\surveybot
+python -m tools.bdl4_measure template
+python -m tools.bdl4_measure report
 """
 
 from __future__ import annotations
@@ -60,7 +64,7 @@ SIGNAL_LEVEL = {
 
 
 def _default_root() -> Path:
-    return Path(os.getenv("SURVEY_BDL_EXTRACT_COLLECT_DIR", "./bdl_collect_extraction"))
+    return Path(os.getenv("SURVEY_BDL_EXTRACT_COLLECT_DIR", "../bdl_collect_extraction"))
 
 
 def _read_json(path: Path) -> Any:

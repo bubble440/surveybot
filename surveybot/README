@@ -57,3 +57,8 @@ git checkout -b fix/bdl5
 git am "C:\projects\Surveys\bdl3.patch"
 # ou
 git apply "C:\projects\Surveys\BDL5_etape1_cta_trace.patch"
+
+
+Fichier: config
+SURVEY_BDL_CTA_MANUAL: sert a bypass l'extraction et l'action en mode attach et ne laisse actif que la demande de clic sur le cta;
+utile pour la collecte de l'oracle cta dans le module BDL

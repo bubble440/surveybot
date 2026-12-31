@@ -670,7 +670,7 @@ def _bdl_extract_collect_enabled() -> bool:
     Indépendant de SURVEY_SNAPSHOT : la collecte n'écrit qu'un JSON léger,
     sans DOM ni screenshot, donc ne dépend pas de la capture lourde.
     """
-    value = (os.getenv("SURVEY_BDL_EXTRACT_COLLECT", "0") or "").strip().lower()
+    value = (os.getenv("SURVEY_BDL_EXTRACT_COLLECT", "1") or "").strip().lower()
     return value in {"1", "true", "yes", "on"}
 
 
@@ -681,7 +681,7 @@ def _bdl_cta_trace_enabled() -> bool:
     SURVEY_BDL_EXTRACT_COLLECT (extraction). Comme le hook d'action, l'enveloppe
     CTA n'est installée que si l'observabilité est active.
     """
-    value = (os.getenv("SURVEY_BDL_CTA_TRACE", "1") or "").strip().lower()
+    value = (os.getenv("SURVEY_BDL_CTA_TRACE", "0") or "").strip().lower()
     return value in {"1", "true", "yes", "on"}
 
 
