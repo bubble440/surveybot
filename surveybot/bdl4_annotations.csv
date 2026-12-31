@@ -15,5 +15,7 @@
 20261230_150215_6984_00000_extraction_pass;2026-12-30T15:02:15;https://ergoquest26.com/cgi-bin/eq202679056026/a.pl;13;radio;Seriez-vous favorable ou opposé(e) à chacune des propositions suivantes ? Tout;1;SUSPECTED;;;BAD;
 20261230_150215_6984_00000_extraction_pass;2026-12-30T15:02:15;https://ergoquest26.com/cgi-bin/eq202679056026/a.pl;14;radio;Seriez-vous favorable ou opposé(e) à chacune des propositions suivantes ? Tout;1;SUSPECTED;;;BAD;
 20261230_150215_6984_00000_extraction_pass;2026-12-30T15:02:15;https://ergoquest26.com/cgi-bin/eq202679056026/a.pl;;;(page : blocs manquants ?);;;;;MISSING;
-20261231_054240_14828_00001_extraction_pass;2026-12-31T05:42:40;https://ergoquest26.com/cgi-bin/eq202679056026/a.pl;0;text;Dans quelle mesure chacun de ces facteurs constitue-t-il un frein à votre volon;0;PASS;;;BAD;
+20261231_054240_14828_00001_extraction_pass;2026-12-31T05:42:40;https://ergoquest26.com/cgi-bin/eq202679056026/a.pl;0;text;Dans quelle mesure chacun de ces facteurs constitue-t-il un frein à votre volon;0;SUSPECTED;dom_interactive_controls_uncovered;;BAD;
 20261231_054240_14828_00001_extraction_pass;2026-12-31T05:42:40;https://ergoquest26.com/cgi-bin/eq202679056026/a.pl;;;(page : blocs manquants ?);;;;;MISSING;
+;;;;;;;;;;;
+;;;;;;;;;;;
