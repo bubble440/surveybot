@@ -113,9 +113,15 @@ class ExtractionOracleTests(unittest.TestCase):
         out = evaluate_extraction_pass({"blocks": blocks})
         self.assertEqual([b["verdict"] for b in out["blocks"]], [PASS, PASS])
 
-    def test_dom_coverage_radio_group_mismatch_suspected(self) -> None:
-        # (a) Matrice native à 3 groupes radio réels (DOM) désagrégée en 15 blocs
-        # radio à 1 option (même motif que la règle v2, vu ici via le résumé DOM).
+    def test_dom_coverage_radio_overextraction_not_flagged_by_v3_but_caught_by_v2(self) -> None:
+        # Adapté (règle v3 corrigée, comparaison asymétrique) : matrice native à
+        # 3 groupes radio réels (DOM) désagrégée en 15 blocs radio à 1 option.
+        # Ici len(idxs)=15 > dom_count=3 : c'est une SUR-extraction (plus de blocs
+        # que de contrôles DOM natifs), pas une sous-extraction -> la règle v3 ne
+        # se déclenche plus sur ce motif (angle mort connu et accepté, cf.
+        # docstring module). Le motif reste néanmoins détecté par la règle v2
+        # (blocs radio frères à 1 option, déjà testée séparément) : on vérifie
+        # ici seulement que le signal v3 ne s'ajoute pas, sans réévaluer v2.
         blocks = [
             _block("radio", options=(opt,), question=f"Enonce {row}", target_id=f"t{row}_{col}",
                    context={"group_key": f"radio:name:row{row}_col{col}"})
@@ -124,8 +130,19 @@ class ExtractionOracleTests(unittest.TestCase):
         ]
         out = evaluate_extraction_pass({"blocks": blocks, "dom_summary": {"radio_group_count": 3}})
         for b in out["blocks"]:
-            self.assertEqual(b["verdict"], SUSPECTED)
-            self.assertIn("dom_interactive_controls_uncovered", b["signals"])
+            self.assertNotIn("dom_interactive_controls_uncovered", b.get("signals", []))
+
+    def test_dom_coverage_radio_zero_dom_count_not_flagged(self) -> None:
+        # Nouveau cas (b) : radios rendues en images (aucun input radio natif ->
+        # dom_summary.radio_group_count == 0, « non détecté », pas « non attendu »).
+        # Un bloc radio correctement extrait (plusieurs options, aucun autre
+        # signal) ne doit pas être signalé par la règle v3 : 0 <= 1, pas de
+        # sous-extraction.
+        block = _block("radio", options=("Gauche", "Centre", "Droite"), question="Orientation politique")
+        out = evaluate_extraction_pass({"blocks": [block], "dom_summary": {"radio_group_count": 0}})
+        r = out["blocks"][0]
+        self.assertEqual(r["verdict"], PASS)
+        self.assertNotIn("signals", r)
 
     def test_dom_coverage_text_like_undercount_suspected(self) -> None:
         # (b) Matrice de 11 champs texte éditables extraite en 1 seul bloc texte

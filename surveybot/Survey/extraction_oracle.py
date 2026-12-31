@@ -41,13 +41,21 @@ précalculé `payload["dom_summary"]` (écrit par Survey/failure_recorder.py à 
 collecte ; best-effort, absent par défaut). L'évaluation elle-même reste une
 fonction pure : aucun navigateur, aucune I/O ici, seulement la lecture d'un fait
 déjà fourni dans le payload :
-  radio/text/textarea/number : nombre de blocs de la catégorie sur la page !=
-          comptage DOM correspondant (`dom_summary.radio_group_count` /
-          `text_like_count`) -> SUSPECTED sur les blocs de cette catégorie.
-          Abstention totale si `dom_summary` absent (anciens payloads : verdict
-          inchangé) ou si la page contient un bloc itype="matrix" (ce contrat
-          autorise déjà une matrice à être couverte par UN bloc non 1:1 avec le
-          DOM ; comparer serait un faux positif garanti).
+  radio/text/textarea/number : comptage DOM correspondant
+          (`dom_summary.radio_group_count` / `text_like_count`) STRICTEMENT
+          SUPÉRIEUR au nombre de blocs extraits de la catégorie sur la page
+          -> SUSPECTED sur les blocs de cette catégorie (sous-extraction avérée :
+          des contrôles DOM restent non couverts). Comparaison volontairement
+          asymétrique : un comptage DOM <= au nombre de blocs (y compris 0, qui
+          signifie « aucun contrôle natif détecté », par ex. radios rendues en
+          images, pas « aucun contrôle attendu ») ne déclenche jamais ce signal —
+          seule la sous-extraction est une preuve fiable ici, une page
+          légitimement désagrégée en plus de blocs que de contrôles DOM natifs
+          ne l'est pas. Abstention totale si `dom_summary` absent (anciens
+          payloads : verdict inchangé) ou si la page contient un bloc
+          itype="matrix" (ce contrat autorise déjà une matrice à être couverte
+          par UN bloc non 1:1 avec le DOM ; comparer serait un faux positif
+          garanti).
 """
 
 import unicodedata
@@ -186,9 +194,12 @@ def _dom_coverage_mismatch_idx(entries: list, payload: Any) -> set:
 
     Compare, par catégorie (`_DOM_COVERAGE_CATEGORIES`), le nombre de blocs
     extraits de cette catégorie au comptage DOM correspondant (fait précalculé,
-    jamais recalculé ici : aucune I/O dans ce module). Abstention totale si le
-    résumé est absent (payload ancien ou collecte indisponible) ou si la page
-    contient un bloc itype="matrix" (contrat non 1:1 déjà accepté ailleurs).
+    jamais recalculé ici : aucune I/O dans ce module). Signale uniquement la
+    sous-extraction (comptage DOM strictement supérieur au nombre de blocs) ;
+    un comptage DOM inférieur ou égal, 0 compris, n'est jamais un signal (cf.
+    docstring du module, règle v3). Abstention totale si le résumé est absent
+    (payload ancien ou collecte indisponible) ou si la page contient un bloc
+    itype="matrix" (contrat non 1:1 déjà accepté ailleurs).
     """
     dom_summary = payload.get("dom_summary") if isinstance(payload, dict) else None
     if not isinstance(dom_summary, dict):
@@ -210,7 +221,7 @@ def _dom_coverage_mismatch_idx(entries: list, payload: Any) -> set:
         dom_count = dom_summary.get(dom_key)
         if not isinstance(dom_count, int) or isinstance(dom_count, bool) or dom_count < 0:
             continue
-        if len(idxs) != dom_count:
+        if dom_count > len(idxs):
             flagged.update(idxs)
     return flagged
 
