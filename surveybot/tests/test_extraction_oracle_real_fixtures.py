@@ -11,7 +11,7 @@ l'oracle ne contredit pas la vérité terrain observée.
 import unittest
 
 from Survey.extraction_oracle import (
-    INCONCLUSIVE, PASS, evaluate_extraction_pass,
+    INCONCLUSIVE, PASS, SUSPECTED, evaluate_extraction_pass,
 )
 
 # text — annotation : OK
@@ -80,6 +80,30 @@ BLOCK_QHAB_BAD = {
 }
 
 
+# Matrice ErgoQuest (3 énoncés x 5 modalités, boutons radio en images) désagrégée
+# par l'extraction en 15 blocs radio à 1 option partageant tous le même texte de
+# question (bug BDL-4, annotation `truth=BAD` ; l'oracle rendait PASS sur les 15).
+_ERGOQUEST_MATRIX_QUESTION = (
+    "Seriez-vous favorable ou opposé(e) à chacune des propositions suivantes ? "
+    "Tout à fait opposé(e) Opposé(e) Ni favorable, ni opposé(e) Favorable Tout à fait favorable "
+    "Augmenter les impôts des ménages les plus riches de mon pays afin de soutenir les ménages "
+    "les plus pauvres de mon pays. Augmenter les impôts des ménages les plus riches de "
+    "l’Union européenne afin de soutenir les ménages les plus pauvres de l’Union européenne. "
+    "Augmenter les impôts dans les pays de l’UE les plus riches afin de soutenir les pays de "
+    "l’UE les plus pauvres."
+)
+_ERGOQUEST_MATRIX_OPTIONS = [
+    "Tout à fait opposé(e)", "Opposé(e)", "Ni favorable, ni opposé(e)", "Favorable", "Tout à fait favorable",
+]
+BLOCKS_ERGOQUEST_MATRIX_MISCUT = [
+    {"itype": "radio", "question": _ERGOQUEST_MATRIX_QUESTION, "min_select": 1, "max_select": 1,
+     "target_id": f"group_row{row}_col{col}", "options": [opt], "options_count": 1,
+     "context": {"kind": "group", "group_key": f"radio:name:image25_{row:02d}_{col}"}}
+    for row in range(1, 4)
+    for col, opt in enumerate(_ERGOQUEST_MATRIX_OPTIONS, start=1)
+]
+
+
 def _verdicts(blocks: list) -> list:
     out = evaluate_extraction_pass({"blocks": blocks})
     return [(b["verdict"], b.get("reason")) for b in out["blocks"]]
@@ -106,6 +130,13 @@ class ExtractionOracleRealFixtureTests(unittest.TestCase):
         un jour, ce test doit être mis à jour (le verdict attendu deviendra SUSPECTED).
         """
         self.assertEqual(_verdicts([BLOCK_QHAB_BAD]), [(PASS, None)])
+
+    def test_ergoquest_matrix_miscut_into_single_option_radios_is_suspected(self) -> None:
+        """Bug BDL-4 (règle v2) : annotation `truth=BAD`, l'oracle doit sortir du PASS."""
+        out = evaluate_extraction_pass({"blocks": BLOCKS_ERGOQUEST_MATRIX_MISCUT})
+        for b in out["blocks"]:
+            self.assertEqual(b["verdict"], SUSPECTED)
+            self.assertIn("sibling_single_option_radio_cluster", b["signals"])
 
 
 if __name__ == "__main__":

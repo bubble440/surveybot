@@ -80,6 +80,39 @@ class ExtractionOracleTests(unittest.TestCase):
         out = evaluate_extraction_pass({"blocks": [_block(options=(), context=ctx), _block(context=ctx)]})
         self.assertEqual([b["reason"] for b in out["blocks"]], ["shared_group_key"] * 2)
 
+    def test_sibling_single_option_radio_cluster_suspected(self) -> None:
+        # Motif réel BDL : une matrice 3x5 (boutons image) désagrégée en 15 blocs
+        # radio à 1 option, même texte de question, group_key tous distincts.
+        blocks = [
+            _block("radio", options=(opt,), question="Matrice Q", target_id=f"t{i}",
+                   context={"group_key": f"radio:name:image_{i}"})
+            for i, opt in enumerate(
+                ["Tout a fait oppose", "Oppose", "Ni favorable ni oppose", "Favorable", "Tout a fait favorable"] * 3
+            )
+        ]
+        out = evaluate_extraction_pass({"blocks": blocks})
+        for b in out["blocks"]:
+            self.assertEqual(b["verdict"], SUSPECTED)
+            self.assertIn("sibling_single_option_radio_cluster", b["signals"])
+
+    def test_isolated_single_option_radio_unaffected(self) -> None:
+        # Non-régression : une case à cocher isolée (1 option, 1 seul bloc de ce
+        # type sur la page) reste un motif légitime -> verdict inchangé (PASS).
+        r = _one(_block("radio", options=("J'accepte",), question="Consentement"))
+        self.assertEqual(r["verdict"], PASS)
+
+    def test_two_sibling_single_option_radios_below_threshold_unaffected(self) -> None:
+        # Sous le seuil (règle v2 exige >= 3 frères) : pas de faux positif sur une
+        # simple paire de blocs à 1 option partageant un texte de question.
+        blocks = [
+            _block("radio", options=("Oui",), question="Dup Q", target_id="t1",
+                   context={"group_key": "radio:name:a"}),
+            _block("radio", options=("Non",), question="Dup Q", target_id="t2",
+                   context={"group_key": "radio:name:b"}),
+        ]
+        out = evaluate_extraction_pass({"blocks": blocks})
+        self.assertEqual([b["verdict"] for b in out["blocks"]], [PASS, PASS])
+
     def test_summary_and_malformed_payloads_never_raise(self) -> None:
         out = evaluate_extraction_pass({"blocks": [_block(), _block(options=()), "junk", {"itype": None}]})
         self.assertEqual(out["summary"], {PASS: 1, BUG_CONFIRMED: 1, INCONCLUSIVE: 1})

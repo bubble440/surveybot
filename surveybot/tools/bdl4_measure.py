@@ -60,6 +60,7 @@ SIGNAL_LEVEL = {
     "radio_max_select_gt_1": "SUSPECTED",
     "duplicate_options": "SUSPECTED",
     "text_with_options": "SUSPECTED",
+    "sibling_single_option_radio_cluster": "SUSPECTED",
 }
 
 

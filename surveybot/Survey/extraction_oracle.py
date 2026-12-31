@@ -28,10 +28,19 @@ Règles v1 (aucune ne lit le DOM) :
   text/textarea/number : options non vides           -> SUSPECTED
   itype hors contrat BDL-1                           -> INCONCLUSIVE (« non documenté »)
   dropdown/select/select_rps/matrix/button           -> INCONCLUSIVE (abstention structurelle)
+
+Règle v2, additive (lit uniquement les autres blocs de la MÊME page, toujours
+aucune I/O ni comparaison au DOM) :
+  radio : >= 3 blocs frères (group_key distincts, même texte de question
+          normalisé), chacun avec exactement 1 option fiable (non tronquée)
+          -> SUSPECTED (jamais BUG_CONFIRMED : des widgets légitimes à 1 option
+          isolée existent, ex. case de consentement).
 """
 
 import unicodedata
 from typing import Any, Optional
+
+from Survey.log_utils import log_debug
 
 ORACLE_VERSION = 1
 
@@ -49,6 +58,10 @@ _TEXT_ITYPES = {"text", "textarea", "number"}
 # interdit d'inférer un bug d'une liste d'options vide sur dropdown/select).
 _ABSTAIN_ITYPES = {"dropdown", "select", "select_rps", "matrix", "button"}
 _CONTRACT_ITYPES = _CHOICE_ITYPES | _TEXT_ITYPES | _ABSTAIN_ITYPES
+
+# Règle v2 (signal page-level additif, cf. docstring du module).
+_MIN_SIBLING_RADIO_CLUSTER = 3
+_MAX_BLOCKS_FOR_SIBLING_SCAN = 500  # budget de boucle ; au-delà, abstention contrôlée
 
 
 def _norm_lc(value: Any) -> str:
@@ -111,7 +124,41 @@ def _group_key(block: dict) -> str:
     return _norm_lc(ctx.get("group_key")) if isinstance(ctx, dict) else ""
 
 
-def _evaluate_block(block: dict, index: int, shared_keys: set) -> dict:
+def _sibling_single_option_radio_clusters(entries: list) -> set:
+    """Indices des blocs radio « frères » (même page) à signaler pour la règle v2.
+
+    Motif visé : une matrice N lignes x M colonnes (boutons image) désagrégée par
+    erreur en N*M blocs radio à 1 option au lieu de N blocs à M options. Chaque
+    bloc individuel reste structurellement valide (d'où le PASS v1) ; seul le
+    rapprochement entre blocs frères de la page révèle l'anomalie. `shared_keys`
+    (group_key identique répété) est un motif distinct déjà couvert ailleurs et
+    n'est pas requis ici : group_key distincts suffisent à définir des blocs
+    indépendants aux yeux de v1.
+    """
+    if len(entries) > _MAX_BLOCKS_FOR_SIBLING_SCAN:
+        log_debug("oracle_sibling_cluster", f"budget depasse ({len(entries)} blocs) -> abstention")
+        return set()
+
+    by_question: dict = {}
+    for i, b in enumerate(entries):
+        if _norm_lc(b.get("itype")) != "radio":
+            continue
+        normalized, total, truncated = _options_info(b)
+        if truncated or total != 1 or len(normalized) != 1:
+            continue
+        question = _norm_lc(b.get("question"))
+        if not question:
+            continue
+        by_question.setdefault(question, []).append(i)
+
+    flagged: set = set()
+    for idxs in by_question.values():
+        if len(idxs) >= _MIN_SIBLING_RADIO_CLUSTER:
+            flagged.update(idxs)
+    return flagged
+
+
+def _evaluate_block(block: dict, index: int, shared_keys: set, sibling_cluster_idx: set) -> dict:
     itype = _norm_lc(block.get("itype"))
     item: dict = {"index": index, "target_id": block.get("target_id") or None, "itype": itype or None}
 
@@ -127,6 +174,9 @@ def _evaluate_block(block: dict, index: int, shared_keys: set) -> dict:
         item.update(verdict=INCONCLUSIVE, reason="shared_group_key")
     else:
         signals = _signals_for(block, itype)
+        if itype == "radio" and index in sibling_cluster_idx:
+            # Additif, enregistré après les signaux v1 : cf. docstring du module.
+            signals = signals + [("sibling_single_option_radio_cluster", SUSPECTED)]
         if signals:
             item["verdict"] = max((v for _, v in signals), key=lambda v: _RANK[v])
             item["signals"] = [s for s, _ in signals]
@@ -153,12 +203,16 @@ def evaluate_extraction_pass(payload: Any) -> Optional[dict]:
         if gk:
             seen[gk] = seen.get(gk, 0) + 1
     shared_keys = {gk for gk, n in seen.items() if n > 1}
+    try:
+        sibling_cluster_idx = _sibling_single_option_radio_clusters(entries)
+    except Exception:
+        sibling_cluster_idx = set()
 
     results = []
     summary: dict = {}
     for i, b in enumerate(entries):
         try:
-            item = _evaluate_block(b, i, shared_keys)
+            item = _evaluate_block(b, i, shared_keys, sibling_cluster_idx)
         except Exception:
             item = {"index": i, "verdict": INCONCLUSIVE, "reason": "oracle_error"}
         results.append(item)
