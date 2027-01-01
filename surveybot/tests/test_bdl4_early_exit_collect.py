@@ -66,6 +66,33 @@ class CollectExtractionIfEnabledTests(unittest.TestCase):
         self.assertEqual(payload["blocks"], [])
         self.assertEqual(payload["exit_reason"], "image_only_inputs:restarted")
 
+    def test_general_and_fine_reason_are_both_kept_separately(self) -> None:
+        # La raison générale (famille du détecteur) et la raison fine (motif
+        # précis établi par le détecteur, ex. visible dans les logs
+        # [DOM_ONLY_ABORT] detector_match reason=...) sont deux champs distincts :
+        # ni l'un ni l'autre n'efface son pendant dans le corpus.
+        driver = FakeDriver()
+        page_snapshot.collect_extraction_if_enabled(
+            driver,
+            [],
+            exit_reason="image_only_inputs:restarted",
+            exit_reason_detail="image_only_clickable_options",
+        )
+        payload = self._payload(self._dirs()[0])
+        self.assertEqual(payload["exit_reason"], "image_only_inputs:restarted")
+        self.assertEqual(payload["exit_reason_detail"], "image_only_clickable_options")
+
+    def test_fine_reason_absent_when_not_provided(self) -> None:
+        # Non-régression : le chemin open_text_embedded_image (raison fine
+        # constante, déjà entièrement contenue dans exit_reason) ne fournit pas
+        # exit_reason_detail -> comportement inchangé, champ absent.
+        driver = FakeDriver()
+        page_snapshot.collect_extraction_if_enabled(
+            driver, [], exit_reason="open_text_embedded_image:restarted"
+        )
+        payload = self._payload(self._dirs()[0])
+        self.assertNotIn("exit_reason_detail", payload)
+
     # ── (b) même page (même clé) analysée deux fois de suite -> une collecte ─
 
     def test_same_page_analyzed_twice_in_a_row_collects_once(self) -> None:
@@ -174,12 +201,36 @@ class RecordCollectedExtractionExitReasonTests(unittest.TestCase):
         payload = self._written_payload()
         self.assertEqual(payload["exit_reason"], "open_text_embedded_image:budget_exhausted")
 
-    def test_no_oracle_verdict_is_invented_for_zero_block_page(self) -> None:
+    def test_exit_reason_detail_is_persisted_separately_from_exit_reason(self) -> None:
+        failure_recorder.record_collected_extraction(
+            FakeDriver(),
+            question_blocks=[],
+            exit_reason="image_only_inputs:restarted",
+            exit_reason_detail="image_only_clickable_options",
+        )
+        payload = self._written_payload()
+        self.assertEqual(payload["exit_reason"], "image_only_inputs:restarted")
+        self.assertEqual(payload["exit_reason_detail"], "image_only_clickable_options")
+
+    def test_no_block_level_oracle_verdict_invented_for_zero_block_page(self) -> None:
         failure_recorder.record_collected_extraction(
             FakeDriver(), question_blocks=[], exit_reason="image_only_inputs:restarted"
         )
         payload = self._written_payload()
         self.assertEqual(payload["oracle"]["blocks"], [])
+
+    def test_page_level_oracle_verdict_is_suspected_when_exit_reason_present(self) -> None:
+        failure_recorder.record_collected_extraction(
+            FakeDriver(), question_blocks=[], exit_reason="image_only_inputs:restarted"
+        )
+        payload = self._written_payload()
+        self.assertEqual(payload["oracle"]["page_verdict"], {"verdict": "SUSPECTED", "signals": ["zero_block_exit_reason"]})
+
+    def test_no_oracle_page_verdict_without_exit_reason(self) -> None:
+        # Page à 0 bloc légitime (chargement/fin) : comportement actuel inchangé.
+        failure_recorder.record_collected_extraction(FakeDriver(), question_blocks=[])
+        payload = self._written_payload()
+        self.assertNotIn("page_verdict", payload["oracle"])
 
 
 if __name__ == "__main__":

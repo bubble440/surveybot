@@ -56,6 +56,19 @@ déjà fourni dans le payload :
           itype="matrix" (ce contrat autorise déjà une matrice à être couverte
           par UN bloc non 1:1 avec le DOM ; comparer serait un faux positif
           garanti).
+
+Règle v4, additive — verdict de PAGE (pas de bloc, aucun `target_id`) pour une
+page collectée SANS AUCUN bloc (`blocks` vide). Lit uniquement le fait déjà
+fourni par la collecte (`payload["exit_reason"]`, BDL-4 bis) : jamais de DOM, ne
+dépend d'aucun compte de contrôles ni d'aucun host/plateforme.
+  blocks vide + exit_reason présent -> SUSPECTED (clé "page_verdict", signal
+          "zero_block_exit_reason") : le bot a constaté lui-même qu'il
+          abandonnait l'analyse de cette page, donc 0 bloc n'est pas un simple
+          verdict absent mais un indice fort de sous-extraction. Jamais
+          BUG_CONFIRMED : la page pourrait être légitimement vide pour une
+          autre raison que l'extraction (ex. page transitoire).
+  blocks vide + exit_reason absent -> comportement inchangé, aucun verdict
+          inventé (page de chargement/fin légitime).
 """
 
 import unicodedata
@@ -83,6 +96,10 @@ _CONTRACT_ITYPES = _CHOICE_ITYPES | _TEXT_ITYPES | _ABSTAIN_ITYPES
 # Règle v2 (signal page-level additif, cf. docstring du module).
 _MIN_SIBLING_RADIO_CLUSTER = 3
 _MAX_BLOCKS_FOR_SIBLING_SCAN = 500  # budget de boucle ; au-delà, abstention contrôlée
+
+# Règle v4 (signal page-level additif, cf. docstring du module). Niveau
+# synchronisé avec tools/bdl4_measure.py (SIGNAL_LEVEL) : garder identique.
+ZERO_BLOCK_EXIT_SIGNAL = "zero_block_exit_reason"
 
 # Règle v3 (signal DOM-coverage additif, cf. docstring du module).
 _MAX_BLOCKS_FOR_DOM_COVERAGE_SCAN = 500  # budget de boucle ; au-delà, abstention contrôlée
@@ -268,6 +285,21 @@ def evaluate_extraction_pass(payload: Any) -> Optional[dict]:
     if not isinstance(blocks, list):
         return None
     entries = [b for b in blocks if isinstance(b, dict)]
+
+    if not entries:
+        # Règle v4 (cf. docstring du module) : ne s'applique qu'à une page SANS
+        # AUCUN bloc. Un exit_reason signifie que le bot a lui-même constaté
+        # l'abandon de l'analyse ; sans lui, comportement strictement inchangé
+        # (aucun verdict inventé pour une page à 0 bloc légitime).
+        exit_reason = payload.get("exit_reason") if isinstance(payload, dict) else None
+        if isinstance(exit_reason, str) and exit_reason.strip():
+            return {
+                "version": ORACLE_VERSION,
+                "blocks": [],
+                "summary": {},
+                "page_verdict": {"verdict": SUSPECTED, "signals": [ZERO_BLOCK_EXIT_SIGNAL]},
+            }
+        return {"version": ORACLE_VERSION, "blocks": [], "summary": {}}
 
     # group_key partagé par plusieurs blocs de la page (hors valeur vide).
     seen: dict = {}

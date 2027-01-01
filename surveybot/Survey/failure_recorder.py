@@ -443,14 +443,19 @@ def record_collected_extraction(
     question_blocks: Any,
     rule_events: Any = None,
     exit_reason: Optional[str] = None,
+    exit_reason_detail: Optional[str] = None,
 ) -> Optional[str]:
     """Persiste blocs allégés + déclenchements de règles d'une page analysée.
 
-    exit_reason (additif, BDL-4 bis) : motif d'une sortie anticipée de l'analyse
-    de page (ex. "image_only_inputs:restarted") quand l'appelant la connaît ;
-    None pour le chemin normal (page analysée jusqu'au bout), comme avant.
-    Purement informatif : n'influence ni les blocs, ni l'oracle, ni aucun
-    comportement du bot.
+    exit_reason / exit_reason_detail (additifs, BDL-4 bis) : motif d'une sortie
+    anticipée de l'analyse de page, quand l'appelant la connaît ; None pour le
+    chemin normal (page analysée jusqu'au bout), comme avant. exit_reason est le
+    motif général (ex. "image_only_inputs:restarted") ; exit_reason_detail est
+    le motif fin du détecteur quand il est connu (ex.
+    "image_only_clickable_options") — les deux sont conservés séparément, l'un
+    n'efface jamais l'autre. N'influence ni les blocs ni aucun comportement du
+    bot ; exit_reason influence uniquement le verdict de PAGE (jamais de bloc)
+    de l'oracle d'extraction pour une page à 0 bloc (cf. extraction_oracle.py).
 
     Contrat : retourne le dossier créé, ou None (désactivé par l'appelant,
     plafond atteint, rien à écrire, erreur). Ne lève JAMAIS : un échec de
@@ -476,6 +481,8 @@ def record_collected_extraction(
         }
         if exit_reason:
             payload["exit_reason"] = _light_scalar(exit_reason, limit=120)
+        if exit_reason_detail:
+            payload["exit_reason_detail"] = _light_scalar(exit_reason_detail, limit=120)
 
         # BDL-4 étape 5 : résumé DOM additif (cf. _collect_dom_interactive_summary) ;
         # absent si indisponible/désactivé, jamais inventé.

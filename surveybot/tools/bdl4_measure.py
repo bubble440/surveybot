@@ -62,6 +62,7 @@ SIGNAL_LEVEL = {
     "text_with_options": "SUSPECTED",
     "sibling_single_option_radio_cluster": "SUSPECTED",
     "dom_interactive_controls_uncovered": "SUSPECTED",
+    "zero_block_exit_reason": "SUSPECTED",  # verdict de PAGE (pas de bloc), cf. extraction_oracle.py règle v4
 }
 
 
@@ -92,12 +93,15 @@ def load_corpus(root: Path) -> list:
         meta = meta if isinstance(meta, dict) else {}
         blocks = payload.get("blocks")
         oracle = payload.get("oracle")
+        oracle = oracle if isinstance(oracle, dict) else None
+        page_verdict = oracle.get("page_verdict") if oracle else None
         pages.append({
             "folder": folder.name,
             "timestamp": str(meta.get("timestamp") or ""),
             "url": str(payload.get("url") or meta.get("url") or ""),
             "blocks": blocks if isinstance(blocks, list) else [],
-            "oracle": oracle if isinstance(oracle, dict) else None,
+            "oracle": oracle,
+            "page_verdict": page_verdict if isinstance(page_verdict, dict) else None,
         })
     return pages
 
@@ -151,9 +155,14 @@ def _rows_for_page(page: dict) -> list:
             "reason": e.get("reason") or "",
             "truth": "", "note": ""})
     # Ligne « page » : permet d'annoter une page sans bloc ou à blocs manquants.
+    # Verdict/signals : repris du verdict de PAGE de l'oracle (règle v4) s'il existe
+    # — seulement possible ici, `rows` vide (page sans aucun bloc) ; absent sinon,
+    # comme avant.
+    page_verdict = page.get("page_verdict") or {}
     rows.append({**base, "block_index": "", "itype": "",
                  "question": "(page : blocs manquants ?)" if rows else "(aucun bloc extrait)",
-                 "options_count": "", "verdict": "", "signals": "", "reason": "",
+                 "options_count": "", "verdict": page_verdict.get("verdict") or "",
+                 "signals": ",".join(page_verdict.get("signals") or []), "reason": "",
                  "truth": "", "note": ""})
     return rows
 

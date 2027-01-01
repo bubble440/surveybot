@@ -758,6 +758,15 @@ def _budgeted_soft_restart_for_image_only_inputs(driver, question_blocks: list[d
     if not is_match:
         return "no_match"
 
+    # BDL-4 bis (additif, aucun effet sur la logique ci-dessous) : transmet la
+    # raison fine du détecteur (ex. "image_only_clickable_options") au code
+    # appelant, qui n'a accès qu'au statut "restarted"/"budget_exhausted"/
+    # "random_selected" retourné par cette fonction, pour la collecte passive.
+    try:
+        driver._dom_only_abort_fine_reason = pattern_reason
+    except Exception:
+        pass
+
     page = driver
     try:
         current_url = page.url or ""
@@ -2397,10 +2406,12 @@ def execute_survey_page(driver, account_id, api_key, ctx=None, platform=None):
         # bas — sans cela, une page à 0 bloc sortant par ce chemin n'est jamais
         # collectée. N'influence ni le motif détecté ni le retour ci-dessous.
         try:
+            fine_reason = getattr(driver, "_dom_only_abort_fine_reason", None)
             page_snapshot.collect_extraction_if_enabled(
                 driver,
                 extracted_question_blocks,
                 exit_reason=f"image_only_inputs:{image_only_abort}",
+                exit_reason_detail=fine_reason if isinstance(fine_reason, str) and fine_reason else None,
             )
         except Exception:
             pass

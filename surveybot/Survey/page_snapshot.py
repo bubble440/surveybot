@@ -685,14 +685,20 @@ def _bdl_cta_trace_enabled() -> bool:
     return value in {"1", "true", "yes", "on"}
 
 
-def _collect_extraction_pass(driver, question_blocks, exit_reason: Optional[str] = None) -> None:
+def _collect_extraction_pass(
+    driver,
+    question_blocks,
+    exit_reason: Optional[str] = None,
+    exit_reason_detail: Optional[str] = None,
+) -> None:
     """BDL-4 étape 2 : persiste blocs allégés + déclenchements de règles d'une page analysée.
 
     Appelée UNIQUEMENT pour reason="after_dom_analyze" avec des blocs disponibles.
     Drain la trace des règles (extraction_rule_trace) : les événements sont
     attachés à la page puis le buffer est vidé. Ne lève jamais.
 
-    exit_reason (additif) : cf. collect_extraction_if_enabled ci-dessous.
+    exit_reason / exit_reason_detail (additifs) : cf. collect_extraction_if_enabled
+    ci-dessous.
     """
     try:
         from Survey.extraction_rule_trace import drain
@@ -704,6 +710,7 @@ def _collect_extraction_pass(driver, question_blocks, exit_reason: Optional[str]
             question_blocks=question_blocks,
             rule_events=rule_events,
             exit_reason=exit_reason,
+            exit_reason_detail=exit_reason_detail,
         )
     except Exception as exc:
         try:
@@ -727,18 +734,27 @@ def _collect_extraction_pass(driver, question_blocks, exit_reason: Optional[str]
 # Dédoublonnage : la même page peut être ré-analysée plusieurs fois de suite par
 # la boucle (ex. soft_restart ignoré en local) sans qu'aucune navigation réelle
 # n'ait eu lieu. Pour ne pas saturer le plafond de collecte ni créer de
-# doublons consécutifs, on retient sur le driver la dernière clé (url, motif de
-# sortie, nombre de blocs) déjà collectée et on ignore une répétition immédiate
-# de la même clé. Ce n'est PAS un historique global : un changement réel de
-# page (URL, motif ou nombre de blocs différent) redevient collectable aussitôt.
+# doublons consécutifs, on retient sur le driver la dernière clé (url, motif
+# général, motif fin, nombre de blocs) déjà collectée et on ignore une
+# répétition immédiate de la même clé. Ce n'est PAS un historique global : un
+# changement réel de page (URL, l'un des deux motifs ou nombre de blocs
+# différent) redevient collectable aussitôt.
 def collect_extraction_if_enabled(
-    driver, question_blocks, *, exit_reason: Optional[str] = None
+    driver,
+    question_blocks,
+    *,
+    exit_reason: Optional[str] = None,
+    exit_reason_detail: Optional[str] = None,
 ) -> None:
     """Variante de la collecte BDL-4 étape 2 utilisable hors de snapshot_if_enabled.
 
     À appeler juste avant un `return` de sortie anticipée d'analyse de page,
-    avec les blocs déjà extraits (éventuellement vides) et, si connu, un motif
-    de sortie textuel. Ne lève jamais ; sans effet si la collecte est désactivée.
+    avec les blocs déjà extraits (éventuellement vides) et, si connus, un motif
+    de sortie général (ex. "image_only_inputs:restarted") et un motif fin
+    (ex. "image_only_clickable_options", tel qu'établi par le détecteur, quand
+    le chemin appelant le connaît). Les deux sont conservés séparément dans le
+    corpus : exit_reason_detail n'efface jamais exit_reason. Ne lève jamais ;
+    sans effet si la collecte est désactivée.
     """
     if not _bdl_extract_collect_enabled():
         return
@@ -749,7 +765,7 @@ def collect_extraction_if_enabled(
         except Exception:
             url = None
 
-        key = (url, exit_reason, len(question_blocks or []))
+        key = (url, exit_reason, exit_reason_detail, len(question_blocks or []))
         try:
             if getattr(driver, "_bdl_extract_early_exit_last_key", None) == key:
                 return
@@ -760,7 +776,12 @@ def collect_extraction_if_enabled(
         from Survey.failure_recorder import bdl_extract_sample_tick
 
         if bdl_extract_sample_tick():
-            _collect_extraction_pass(driver, question_blocks, exit_reason=exit_reason)
+            _collect_extraction_pass(
+                driver,
+                question_blocks,
+                exit_reason=exit_reason,
+                exit_reason_detail=exit_reason_detail,
+            )
     except Exception:
         pass
 

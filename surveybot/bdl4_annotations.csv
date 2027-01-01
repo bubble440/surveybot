@@ -25,11 +25,11 @@
 20261231_064830_14676_00003_extraction_pass;2026-12-31T06:48:30;https://www.research.net/r/QGBZ3N3;;;(page : blocs manquants ?);;;;;MISSING;
 20261231_063848_15744_00001_extraction_pass;2026-12-31T06:38:48;https://ergoquest26.com/cgi-bin/eq202679056026/a.pl;0;text;Dans quelle mesure chacun de ces facteurs constitue-t-il un frein à votre volon;0;SUSPECTED;dom_interactive_controls_uncovered;;BAD;
 20261231_063848_15744_00001_extraction_pass;2026-12-31T06:38:48;https://ergoquest26.com/cgi-bin/eq202679056026/a.pl;;;(page : blocs manquants ?);;;;;MISSING;
-20270101_094739_11876_00004_extraction_pass;2027-01-01T09:47:39;https://emea.focusvision.com/survey/selfserve/21e5/261209;0;radio;Vous êtes :;2;PASS;;;PASS;
-20270101_094739_11876_00004_extraction_pass;2027-01-01T09:47:39;https://emea.focusvision.com/survey/selfserve/21e5/261209;1;text;Quel âge avez-vous ?;0;PASS;;;PASS;
-20270101_094739_11876_00004_extraction_pass;2027-01-01T09:47:39;https://emea.focusvision.com/survey/selfserve/21e5/261209;;;(page : blocs manquants ?);;;;;MISSING;
-20270101_095057_18424_00005_extraction_pass;2027-01-01T09:50:57;https://surveys.lifepointspanel.com/survey/selfserve/1c14/teads_2026_12_2_a2s1l2g620;0;radio;Cette enquête est menée par Kantar au Royaume-Uni, un leader mondial des données;2;PASS;;;PASS;
-20270101_095057_18424_00005_extraction_pass;2027-01-01T09:50:57;https://surveys.lifepointspanel.com/survey/selfserve/1c14/teads_2026_12_2_a2s1l2g620;;;(page : blocs manquants ?);;;;;MISSING;
+20270101_094739_11876_00004_extraction_pass;2027-01-01T09:47:39;https://emea.focusvision.com/survey/selfserve/21e5/261209;0;radio;Vous êtes :;2;PASS;;;OK;
+20270101_094739_11876_00004_extraction_pass;2027-01-01T09:47:39;https://emea.focusvision.com/survey/selfserve/21e5/261209;1;text;Quel âge avez-vous ?;0;PASS;;;OK;
+20270101_094739_11876_00004_extraction_pass;2027-01-01T09:47:39;https://emea.focusvision.com/survey/selfserve/21e5/261209;;;(page : blocs manquants ?);;;;;OK;
+20270101_095057_18424_00005_extraction_pass;2027-01-01T09:50:57;https://surveys.lifepointspanel.com/survey/selfserve/1c14/teads_2026_12_2_a2s1l2g620;0;radio;Cette enquête est menée par Kantar au Royaume-Uni, un leader mondial des données;2;PASS;;;OK;
+20270101_095057_18424_00005_extraction_pass;2027-01-01T09:50:57;https://surveys.lifepointspanel.com/survey/selfserve/1c14/teads_2026_12_2_a2s1l2g620;;;(page : blocs manquants ?);;;;;OK;
 20270101_095433_19768_00006_extraction_pass;2027-01-01T09:54:33;https://surveys.lifepointspanel.com/survey/selfserve/1c14/teads_2026_12_2_a2s1l2g620;0;text;Veuillez écrire ici;0;SUSPECTED;dom_interactive_controls_uncovered;;BAD;
 20270101_095433_19768_00006_extraction_pass;2027-01-01T09:54:33;https://surveys.lifepointspanel.com/survey/selfserve/1c14/teads_2026_12_2_a2s1l2g620;;;(page : blocs manquants ?);;;;;MISSING;
-20270101_095616_15448_00007_extraction_pass;2027-01-01T09:56:16;https://nfieldeu-interviewing-kap-webapp.nfieldmr.com/Interview/8c7596c9-899f-4f5b-9df9-68bdfe246117/9TswXJuhB685WuMIDZMP/63ca03c5-ca67-5cfd-80fe-7f3709ba0c69/rev-292fc3f5-bd1b-5c22-8712-a5dd956c1234;;;(aucun bloc extrait);;;;;BAD;
+20270101_095616_15448_00007_extraction_pass;2027-01-01T09:56:16;https://nfieldeu-interviewing-kap-webapp.nfieldmr.com/Interview/8c7596c9-899f-4f5b-9df9-68bdfe246117/9TswXJuhB685WuMIDZMP/63ca03c5-ca67-5cfd-80fe-7f3709ba0c69/rev-292fc3f5-bd1b-5c22-8712-a5dd956c1234;;;(aucun bloc extrait);;;;;MISSING;

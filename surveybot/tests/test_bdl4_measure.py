@@ -17,10 +17,12 @@ def _block(itype="radio", options=("A", "B"), **extra):
     return b
 
 
-def _write_page(root: Path, name: str, url: str, blocks: list) -> None:
+def _write_page(root: Path, name: str, url: str, blocks: list, exit_reason: str | None = None) -> None:
     folder = root / name
     folder.mkdir(parents=True)
     payload = {"url": url, "blocks": blocks, "blocks_total": len(blocks), "rule_events": []}
+    if exit_reason:
+        payload["exit_reason"] = exit_reason
     payload["oracle"] = evaluate_extraction_pass(payload)
     (folder / "extraction_pass.json").write_text(json.dumps(payload), encoding="utf-8")
     (folder / "meta.json").write_text(json.dumps({"timestamp": "2026-11-15T10:00:00", "url": url}), encoding="utf-8")
@@ -115,6 +117,35 @@ class Bdl4MeasureTests(unittest.TestCase):
         self.assertEqual(c1["hosts_over_cap"], ["same.example"])
         self.assertEqual(c1["status"], "KO")
         self.assertEqual(set(c1["missing_itypes"]), {"checkbox", "text", "dropdown"})
+
+    # ── (e) dossier à 0 bloc avec verdict de niveau page : lu sans erreur ────
+
+    def test_zero_block_page_with_exit_reason_template_has_page_verdict(self):
+        _write_page(self.root, "p1", "https://a.example/x", [], exit_reason="image_only_inputs:restarted")
+        self.assertEqual(cmd_template(self.root, self.csv), 0)
+        rows = read_annotations(self.csv)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["question"], "(aucun bloc extrait)")
+        self.assertEqual(rows[0]["verdict"], "SUSPECTED")
+        self.assertEqual(rows[0]["signals"], "zero_block_exit_reason")
+
+    def test_zero_block_page_without_exit_reason_keeps_blank_verdict(self):
+        _write_page(self.root, "p1", "https://a.example/x", [])
+        cmd_template(self.root, self.csv)
+        rows = read_annotations(self.csv)
+        self.assertEqual(rows[0]["verdict"], "")
+        self.assertEqual(rows[0]["signals"], "")
+
+    def test_report_does_not_crash_on_zero_block_page_with_page_verdict(self):
+        _write_page(self.root, "p1", "https://a.example/x", [], exit_reason="image_only_inputs:restarted")
+        cmd_template(self.root, self.csv)
+        _annotate(self.csv, {("p1", ""): "MISSING"})
+        rep = build_report(self.root, self.csv)
+        # Ligne page (block_index vide) : jamais comptée comme ligne de bloc,
+        # donc sans effet sur C1-C3 — seulement visible dans C4 (angle mort).
+        self.assertEqual(rep["C1"]["pages_annotated"], 1)
+        self.assertEqual(rep["C3"]["signals"], {})
+        self.assertEqual(rep["C4"]["count"], 1)
 
     def test_unannotated_pages_ignored_and_invalid_truth_reported(self):
         _write_page(self.root, "p1", "https://a.example/x", [_block(options=())])

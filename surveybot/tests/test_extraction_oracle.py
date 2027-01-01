@@ -5,7 +5,8 @@ from __future__ import annotations
 import unittest
 
 from Survey.extraction_oracle import (
-    BUG_CONFIRMED, INCONCLUSIVE, PASS, SUSPECTED, evaluate_extraction_pass,
+    BUG_CONFIRMED, INCONCLUSIVE, PASS, SUSPECTED, ZERO_BLOCK_EXIT_SIGNAL,
+    evaluate_extraction_pass,
 )
 
 
@@ -175,6 +176,44 @@ class ExtractionOracleTests(unittest.TestCase):
         blocks = [_block("matrix", options=()), _block("text", options=(), question="Q")]
         out = evaluate_extraction_pass({"blocks": blocks, "dom_summary": {"text_like_count": 99}})
         self.assertEqual(out["blocks"][1]["verdict"], PASS)
+
+    # ── Règle v4 : verdict de PAGE pour une page collectée à 0 bloc ──────────
+
+    def test_zero_block_with_exit_reason_gets_page_verdict_suspected(self) -> None:
+        out = evaluate_extraction_pass({"blocks": [], "exit_reason": "image_only_inputs:restarted"})
+        self.assertEqual(out["blocks"], [])
+        self.assertEqual(out["summary"], {})
+        self.assertEqual(out["page_verdict"], {"verdict": SUSPECTED, "signals": [ZERO_BLOCK_EXIT_SIGNAL]})
+
+    def test_zero_block_with_exit_reason_never_bug_confirmed(self) -> None:
+        out = evaluate_extraction_pass({"blocks": [], "exit_reason": "open_text_embedded_image:budget_exhausted"})
+        self.assertEqual(out["page_verdict"]["verdict"], SUSPECTED)
+        self.assertNotEqual(out["page_verdict"]["verdict"], BUG_CONFIRMED)
+
+    def test_zero_block_without_exit_reason_invents_no_verdict(self) -> None:
+        # Page de chargement/fin légitime : comportement actuel inchangé.
+        out = evaluate_extraction_pass({"blocks": []})
+        self.assertNotIn("page_verdict", out)
+        self.assertEqual(out, {"version": 1, "blocks": [], "summary": {}})
+
+    def test_zero_block_with_blank_exit_reason_invents_no_verdict(self) -> None:
+        out = evaluate_extraction_pass({"blocks": [], "exit_reason": "   "})
+        self.assertNotIn("page_verdict", out)
+
+    def test_old_payload_without_exit_reason_key_identical_to_existing(self) -> None:
+        # Payload ancien (antérieur à BDL-4 bis) : pas de clé exit_reason du tout.
+        before = evaluate_extraction_pass({"blocks": []})
+        after = evaluate_extraction_pass({"blocks": []})
+        self.assertEqual(before, after)
+        self.assertNotIn("page_verdict", after)
+
+    def test_page_with_blocks_and_exit_reason_unaffected_by_v4(self) -> None:
+        # exit_reason ne déclenche la règle v4 QUE si `blocks` est vide : un
+        # payload avec des blocs ET un exit_reason (cas non prévu en pratique)
+        # suit le chemin normal bloc par bloc, sans verdict de page ajouté.
+        out = evaluate_extraction_pass({"blocks": [_block()], "exit_reason": "image_only_inputs:restarted"})
+        self.assertNotIn("page_verdict", out)
+        self.assertEqual(out["blocks"][0]["verdict"], PASS)
 
     def test_summary_and_malformed_payloads_never_raise(self) -> None:
         out = evaluate_extraction_pass({"blocks": [_block(), _block(options=()), "junk", {"itype": None}]})
