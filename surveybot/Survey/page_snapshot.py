@@ -593,6 +593,9 @@ def snapshot_if_enabled(driver, *, reason: str, question_blocks: Any = None) -> 
 
     # BDL-4 étape 2 : collecte extraction indépendante du snapshot (JSON léger,
     # pas de DOM). Drain la trace des règles une fois par page analysée.
+    # BDL-4 ter (additif) : dossier de collecte retenu pour y rattacher, plus
+    # bas, le HTML du snapshot de la même page une fois celui-ci écrit.
+    collected_extraction_folder: Optional[str] = None
     if (
         reason == "after_dom_analyze"
         and question_blocks is not None
@@ -602,13 +605,15 @@ def snapshot_if_enabled(driver, *, reason: str, question_blocks: Any = None) -> 
             from Survey.failure_recorder import bdl_extract_sample_tick
 
             if bdl_extract_sample_tick():
-                _collect_extraction_pass(driver, question_blocks)
+                collected_extraction_folder = _collect_extraction_pass(driver, question_blocks)
         except Exception:
             pass
 
     v = (os.getenv("SURVEY_SNAPSHOT", "1") or "").strip().lower()
     if v in ("1", "true", "all", "on", "yes"):
-        return dump_page_snapshot(driver, reason=reason, question_blocks=question_blocks)
+        snapshot_folder = dump_page_snapshot(driver, reason=reason, question_blocks=question_blocks)
+        _attach_snapshot_body_html(collected_extraction_folder, snapshot_folder)
+        return snapshot_folder
     if v in ("0", "false", "off", "no"):
         return None
 
@@ -622,7 +627,9 @@ def snapshot_if_enabled(driver, *, reason: str, question_blocks: Any = None) -> 
 
         content = (flag_path.read_text(encoding="utf-8", errors="ignore") or "").strip().lower()
         if content in ("1", "true", "on", "yes", "all"):
-            return dump_page_snapshot(driver, reason=reason, question_blocks=question_blocks)
+            snapshot_folder = dump_page_snapshot(driver, reason=reason, question_blocks=question_blocks)
+            _attach_snapshot_body_html(collected_extraction_folder, snapshot_folder)
+            return snapshot_folder
         if content in ("0", "false", "off", "no", ""):
             return None
 
@@ -690,7 +697,7 @@ def _collect_extraction_pass(
     question_blocks,
     exit_reason: Optional[str] = None,
     exit_reason_detail: Optional[str] = None,
-) -> None:
+) -> Optional[str]:
     """BDL-4 étape 2 : persiste blocs allégés + déclenchements de règles d'une page analysée.
 
     Appelée UNIQUEMENT pour reason="after_dom_analyze" avec des blocs disponibles.
@@ -699,13 +706,17 @@ def _collect_extraction_pass(
 
     exit_reason / exit_reason_detail (additifs) : cf. collect_extraction_if_enabled
     ci-dessous.
+
+    Retourne le dossier de collecte créé, ou None (désactivé/plafond/erreur) —
+    utilisé par snapshot_if_enabled (BDL-4 ter, additif) pour y rattacher le
+    HTML du snapshot de la même page une fois celui-ci écrit.
     """
     try:
         from Survey.extraction_rule_trace import drain
         from Survey.failure_recorder import record_collected_extraction
 
         rule_events = drain()
-        record_collected_extraction(
+        return record_collected_extraction(
             driver,
             question_blocks=question_blocks,
             rule_events=rule_events,
@@ -718,6 +729,32 @@ def _collect_extraction_pass(
             _log_debug("[BDL_COLLECT]", f"collect extraction pass error: {type(exc).__name__}: {exc}")
         except Exception:
             pass
+        return None
+
+
+# BDL-4 ter (additif) : rattache au dossier de collecte d'extraction le HTML du
+# snapshot de LA MÊME page, une fois celui-ci écrit par dump_page_snapshot.
+#
+# Pourquoi : la collecte (JSON léger) est écrite AVANT le snapshot dans
+# snapshot_if_enabled (cf. ci-dessous), donc le dossier de collecte ne peut pas
+# contenir le HTML au moment de sa propre écriture. On réutilise ici le fichier
+# déjà produit par dump_page_snapshot (dom_body.html : document.body.outerHTML,
+# éléments masqués compris) — aucune nouvelle capture, aucun coût navigateur
+# supplémentaire, aucune lecture par l'oracle (simple copie de fichier).
+#
+# Ne lève jamais : un échec de copie (snapshot désactivé/en échec, dossier
+# absent, erreur disque) laisse le dossier de collecte identique à aujourd'hui.
+def _attach_snapshot_body_html(extraction_folder: Optional[str], snapshot_folder: Optional[str]) -> None:
+    if not extraction_folder or not snapshot_folder:
+        return
+    try:
+        src = Path(snapshot_folder) / "dom_body.html"
+        if not src.is_file():
+            return
+        dst = Path(extraction_folder) / "snapshot_dom_body.html"
+        dst.write_bytes(src.read_bytes())
+    except Exception:
+        pass
 
 
 # BDL-4 bis : collecte d'extraction pour les sorties anticipées de l'analyse de

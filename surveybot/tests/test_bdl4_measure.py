@@ -147,6 +147,24 @@ class Bdl4MeasureTests(unittest.TestCase):
         self.assertEqual(rep["C3"]["signals"], {})
         self.assertEqual(rep["C4"]["count"], 1)
 
+    # ── BDL-4 ter : présence/absence de snapshot_dom_body.html sans effet ────
+
+    def test_extra_snapshot_html_file_in_folder_is_ignored(self):
+        # Fichier ajouté par page_snapshot._attach_snapshot_body_html (BDL-4 ter) :
+        # l'outil ne le lit jamais, sa présence ne change rien.
+        _write_page(self.root, "p1", "https://a.example/x", [_block()])
+        (self.root / "p1" / "snapshot_dom_body.html").write_text("<body>x</body>", encoding="utf-8")
+        self.assertEqual(cmd_template(self.root, self.csv), 0)
+        rows = read_annotations(self.csv)
+        self.assertEqual(len(rows), 2)  # 1 bloc + ligne page, comme sans le fichier
+
+    def test_old_folder_without_snapshot_html_still_works(self):
+        # Dossier "ancien" (collecté avant BDL-4 ter, sans la copie) : inchangé.
+        _write_page(self.root, "p1", "https://a.example/x", [])
+        self.assertEqual(cmd_template(self.root, self.csv), 0)
+        rows = read_annotations(self.csv)
+        self.assertEqual(rows[0]["question"], "(aucun bloc extrait)")
+
     def test_unannotated_pages_ignored_and_invalid_truth_reported(self):
         _write_page(self.root, "p1", "https://a.example/x", [_block(options=())])
         _write_page(self.root, "p2", "https://b.example/y", [_block(options=())])
