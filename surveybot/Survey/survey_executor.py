@@ -2391,6 +2391,19 @@ def execute_survey_page(driver, account_id, api_key, ctx=None, platform=None):
         )
 
     image_only_abort = _budgeted_soft_restart_for_image_only_inputs(driver, question_blocks)
+    if image_only_abort in ("restarted", "budget_exhausted", "random_selected"):
+        # BDL-4 bis : collecte passive (additive) avant une sortie anticipée qui ne
+        # passe jamais par le snapshot_if_enabled(reason="after_dom_analyze") plus
+        # bas — sans cela, une page à 0 bloc sortant par ce chemin n'est jamais
+        # collectée. N'influence ni le motif détecté ni le retour ci-dessous.
+        try:
+            page_snapshot.collect_extraction_if_enabled(
+                driver,
+                extracted_question_blocks,
+                exit_reason=f"image_only_inputs:{image_only_abort}",
+            )
+        except Exception:
+            pass
     if image_only_abort == "restarted":
         return True
     if image_only_abort == "budget_exhausted":
@@ -2415,6 +2428,16 @@ def execute_survey_page(driver, account_id, api_key, ctx=None, platform=None):
         return True
 
     open_text_image_abort = _budgeted_soft_restart_for_open_text_embedded_image(driver, question_blocks)
+    if open_text_image_abort in ("restarted", "budget_exhausted"):
+        # BDL-4 bis : même collecte additive que pour image_only_abort ci-dessus.
+        try:
+            page_snapshot.collect_extraction_if_enabled(
+                driver,
+                extracted_question_blocks,
+                exit_reason=f"open_text_embedded_image:{open_text_image_abort}",
+            )
+        except Exception:
+            pass
     if open_text_image_abort == "restarted":
         return True
     if open_text_image_abort == "budget_exhausted":

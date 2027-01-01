@@ -442,8 +442,15 @@ def record_collected_extraction(
     *,
     question_blocks: Any,
     rule_events: Any = None,
+    exit_reason: Optional[str] = None,
 ) -> Optional[str]:
     """Persiste blocs allégés + déclenchements de règles d'une page analysée.
+
+    exit_reason (additif, BDL-4 bis) : motif d'une sortie anticipée de l'analyse
+    de page (ex. "image_only_inputs:restarted") quand l'appelant la connaît ;
+    None pour le chemin normal (page analysée jusqu'au bout), comme avant.
+    Purement informatif : n'influence ni les blocs, ni l'oracle, ni aucun
+    comportement du bot.
 
     Contrat : retourne le dossier créé, ou None (désactivé par l'appelant,
     plafond atteint, rien à écrire, erreur). Ne lève JAMAIS : un échec de
@@ -467,6 +474,8 @@ def record_collected_extraction(
             "blocks_total": len(blocks),
             "rule_events": events,
         }
+        if exit_reason:
+            payload["exit_reason"] = _light_scalar(exit_reason, limit=120)
 
         # BDL-4 étape 5 : résumé DOM additif (cf. _collect_dom_interactive_summary) ;
         # absent si indisponible/désactivé, jamais inventé.

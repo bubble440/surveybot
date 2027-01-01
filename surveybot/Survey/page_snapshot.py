@@ -685,12 +685,14 @@ def _bdl_cta_trace_enabled() -> bool:
     return value in {"1", "true", "yes", "on"}
 
 
-def _collect_extraction_pass(driver, question_blocks) -> None:
+def _collect_extraction_pass(driver, question_blocks, exit_reason: Optional[str] = None) -> None:
     """BDL-4 étape 2 : persiste blocs allégés + déclenchements de règles d'une page analysée.
 
     Appelée UNIQUEMENT pour reason="after_dom_analyze" avec des blocs disponibles.
     Drain la trace des règles (extraction_rule_trace) : les événements sont
     attachés à la page puis le buffer est vidé. Ne lève jamais.
+
+    exit_reason (additif) : cf. collect_extraction_if_enabled ci-dessous.
     """
     try:
         from Survey.extraction_rule_trace import drain
@@ -701,6 +703,7 @@ def _collect_extraction_pass(driver, question_blocks) -> None:
             driver,
             question_blocks=question_blocks,
             rule_events=rule_events,
+            exit_reason=exit_reason,
         )
     except Exception as exc:
         try:
@@ -708,6 +711,58 @@ def _collect_extraction_pass(driver, question_blocks) -> None:
             _log_debug("[BDL_COLLECT]", f"collect extraction pass error: {type(exc).__name__}: {exc}")
         except Exception:
             pass
+
+
+# BDL-4 bis : collecte d'extraction pour les sorties anticipées de l'analyse de
+# page (abandon DOM-only avant soft_restart, ex. "image_only_clickable_options").
+#
+# Pourquoi : ces chemins retournent avant d'atteindre le seul appel existant à
+# snapshot_if_enabled(reason="after_dom_analyze") (cf. survey_executor.py), donc
+# une page dont l'extraction produit 0 bloc et qui sort par ce chemin n'était
+# jamais collectée — angle mort pour l'oracle BDL-4. Cette fonction est un point
+# d'entrée additif et SÉPARÉ : elle n'est appelée par aucun code existant et ne
+# change ni la navigation, ni les budgets/retries, ni les valeurs de retour du
+# bot. Ne lève jamais.
+#
+# Dédoublonnage : la même page peut être ré-analysée plusieurs fois de suite par
+# la boucle (ex. soft_restart ignoré en local) sans qu'aucune navigation réelle
+# n'ait eu lieu. Pour ne pas saturer le plafond de collecte ni créer de
+# doublons consécutifs, on retient sur le driver la dernière clé (url, motif de
+# sortie, nombre de blocs) déjà collectée et on ignore une répétition immédiate
+# de la même clé. Ce n'est PAS un historique global : un changement réel de
+# page (URL, motif ou nombre de blocs différent) redevient collectable aussitôt.
+def collect_extraction_if_enabled(
+    driver, question_blocks, *, exit_reason: Optional[str] = None
+) -> None:
+    """Variante de la collecte BDL-4 étape 2 utilisable hors de snapshot_if_enabled.
+
+    À appeler juste avant un `return` de sortie anticipée d'analyse de page,
+    avec les blocs déjà extraits (éventuellement vides) et, si connu, un motif
+    de sortie textuel. Ne lève jamais ; sans effet si la collecte est désactivée.
+    """
+    if not _bdl_extract_collect_enabled():
+        return
+    try:
+        try:
+            url = getattr(driver, "url", None)
+            url = url if isinstance(url, str) else None
+        except Exception:
+            url = None
+
+        key = (url, exit_reason, len(question_blocks or []))
+        try:
+            if getattr(driver, "_bdl_extract_early_exit_last_key", None) == key:
+                return
+            driver._bdl_extract_early_exit_last_key = key
+        except Exception:
+            pass
+
+        from Survey.failure_recorder import bdl_extract_sample_tick
+
+        if bdl_extract_sample_tick():
+            _collect_extraction_pass(driver, question_blocks, exit_reason=exit_reason)
+    except Exception:
+        pass
 
 
 def _collect_action_pass(driver, actions, result, report, runtime_state_before) -> None:
